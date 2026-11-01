@@ -4,16 +4,17 @@
   "package": "fr.arcadia.arcadiapatchcreate.mixin",
   "plugin": "fr.arcadia.arcadiapatchcreate.bootstrap.ArcadiaMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
-  "server": [
+  "mixins": [
     "ContinuousSeparationManifoldAccessor",
+    "MixinContinuousOBBCollider"
+  ],
+  "server": [
     "MixinAbstractContraptionEntity",
     "MixinBeltInventory",
     "MixinBlockEntityBehaviourBridge",
     "MixinBlockEntityTickerProbe",
     "MixinContraption",
     "MixinCreateBlockCapabilityCacheProvider",
-    "MixinContinuousOBBCollider",
     "MixinFactoryPanelBehaviour",
     "MixinFluidTransportBehaviour",
     "MixinFluidTransportBehaviourBridge",
