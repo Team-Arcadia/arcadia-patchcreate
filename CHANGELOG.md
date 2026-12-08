@@ -26,20 +26,20 @@ All notable changes to Arcadia Patch Create are documented here.
 
 ### Correctifs
 
-- **Dispatch des behaviours** — Mixin refusait le correctif au démarrage, il n'a donc jamais tourné. Il s'applique maintenant et l'avertissement a disparu.
+- **Dispatch des behaviours** — Mixin refusait ce correctif au démarrage : il n'a jamais tourné. Il s'applique, sans avertissement.
 
 ### Performance
 
-- **Hose Pulley** — Une seule sur un grand lac coûtait environ 80 µs par tick : elle reparcourait 10 000 blocs toutes les 16 s. Mêmes blocs, même ordre, même débit, maintenant 2 à 7 µs. Interrupteur : `hosePulley`.
-- **Lacs tranquilles** — Un lac sans fond n'est reparcouru que si un fluide y a vraiment bougé.
-- **Télémétrie** — Compteurs allégés sur les chemins pris à chaque tick, et plus de ligne de log toutes les 262 144 passes de tuyau au repos.
+- **Hose Pulley** — Une seule sur un grand lac coûtait 80 µs par tick : 10 000 blocs reparcourus toutes les 16 s. Mêmes blocs, même ordre, même débit, pour 2 à 7 µs. Interrupteur : `hosePulley`.
+- **Lacs tranquilles** — Un lac sans fond n'est reparcouru que si un fluide y a bougé.
+- **Télémétrie** — Compteurs allégés à chaque tick, plus de log toutes les 262 144 passes de tuyau.
 
 ### Ajouts
 
-- **Autocontrôle** — `-Darcadia_patch_create.verifyHosePulley=true` compare chaque recherche de Hose Pulley à celle de Create, pour les serveurs de test.
+- **Autocontrôle** — `-Darcadia_patch_create.verifyHosePulley=true` compare chaque recherche à celle de Create, sur serveur de test.
 
 ### Modifications
 
-- **Compilation** — Le mod compile contre Create et Ponder, et le `gradlew` Unix est dans le dépôt.
+- **Compilation** — Compile contre Create et Ponder, `gradlew` Unix dans le dépôt.
 
 ---
