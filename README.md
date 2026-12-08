@@ -19,7 +19,7 @@ Project links:
 | NeoForge | `21.1.221` |
 | Create | `6.0.10` |
 | Java | `21` |
-| Mod version | `1.4.5` |
+| Mod version | `1.4.9` |
 
 Server-side only. The admin panel uses a vanilla menu type, so it works in single player and on a dedicated server
 without any client-side installation.
@@ -36,12 +36,18 @@ without any client-side installation.
 | Fluid pipe connection map | Hash-table iteration over a six-entry map, four times per pipe per tick |
 | Belt empty fast-path | The tick of belts holding no items |
 | Factory Gauge throttle | Panel inspections while the global throttle is engaged |
+| Hose Pulley search | The list shuffle and the repeated chunk lookups of every searched block |
+| Hose Pulley check replay | The walk of a bottomless body in which no fluid moved since the last check |
+| Mechanical Crafter signal cache | The six-neighbour redstone scan of every crafter on every tick |
+| Redstone Link notifications | Neighbour updates of links whose signal did not change |
+| Behaviour dispatch | The `Consumer` indirection when a block entity ticks its behaviours |
 
 ### Stability
 
 - Reject unreadable or corrupted contraption NBT before Create dereferences it.
 - Guard invalid continuous OBB collision manifolds where Create can expose a null axis.
 - Discard invalid contraption entities on load instead of crashing the server tick.
+- Survive a stale Create capability cache instead of crashing the server tick.
 
 ### Optional
 
@@ -63,6 +69,11 @@ No cache outlives the call that created it unless its invalidation is proven. Re
 `RecipeManager` and rebuilt on datapack reload; per-call frames are cleared in a `finally` block and reset when
 reopened, so nothing is ever reused across ticks.
 
+The Hose Pulley is the one patch that remembers across ticks. A pulley on a body over Create's block threshold
+checks every 16 seconds that the body is still that large. The patch records which chunk sections that check read
+and counts, per section, the block changes that replace a fluid. While no count moved and every section is still
+loaded, the next check waits its usual number of ticks and ends as Create's would, without walking the body.
+
 ## Administration
 
 ```
@@ -73,7 +84,8 @@ reopened, so nothing is ever reused across ticks.
 /arcadiapatchcreate throttle mode <mode>     off | static <interval> | adaptive
 ```
 
-Modules: `master`, `belt`, `fluid`, `factoryGauge`, `heatJs`, `itemDrain`, `createDrops`.
+Modules: `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `dispatch`, `crafter`,
+`redstoneLink`, `createDrops`.
 
 State is persisted to `config/arcadia-patch-create.properties` and reapplied on startup.
 
@@ -82,17 +94,21 @@ follows the measured MSPT at the 35 / 45 / 55 ms steps; `static` uses a fixed in
 
 ## Build
 
-```powershell
-./gradlew.bat clean build
+```
+./gradlew clean build          (gradlew.bat on Windows)
 ```
 
 The compiled jar is generated in `build/libs/`.
 
 A development server with the full Create stack is available for validating patches against a real environment:
 
-```powershell
-./gradlew.bat runServer
 ```
+./gradlew runServer
+```
+
+Started with `-Darcadia_patch_create.verifyHosePulley=true`, the server runs Create's own fluid search next to the
+patched one on the same input and reports any difference in the log and in `debug dump`. It is slower than no
+patch at all: keep it for test servers.
 
 ## Repository layout
 
@@ -113,3 +129,137 @@ A patch is merged only when it meets all of the following:
 - a measured improvement on the targeted hotspot, verified by an A/B profile on the same server
   with the module toggled off and on, corrected against unpatched block types as a baseline
 - a narrow blast radius and a documented fallback to the original behaviour
+
+---
+
+# Arcadia Patch Create (français)
+
+`arcadia-patch-create` est un mod NeoForge de correctifs de performance pour les serveurs Minecraft 1.21.1 d'Arcadia.
+
+Il retire du travail inutile à Create et à quelques-uns de ses addons, sans changer le comportement d'aucune machine.
+Chaque optimisation s'active et se désactive en jeu, n'est appliquée que sur une empreinte de bytecode exacte, et
+laisse la logique d'origine en place au moindre doute.
+
+- Dépôt : `https://github.com/Team-Arcadia/arcadia-patch-create`
+- Tickets : `https://github.com/Team-Arcadia/arcadia-patch-create/issues`
+
+## Environnement pris en charge
+
+| | |
+|---|---|
+| Minecraft | `1.21.1` |
+| NeoForge | `21.1.221` |
+| Create | `6.0.10` |
+| Java | `21` |
+| Version du mod | `1.4.9` |
+
+Côté serveur uniquement. Le panneau d'administration utilise un type de menu vanilla : il fonctionne en solo comme
+sur un serveur dédié, sans rien installer sur le client.
+
+## Correctifs
+
+### Performance
+
+| Correctif | Ce qu'il retire |
+|---|---|
+| Cache des métadonnées CreateHeatJS | Un parcours complet des recettes à chaque test de chaleur d'un bassin |
+| Item Drain | La seconde recherche de recette dans un même appel de traitement |
+| Tuyaux au repos | Le tick des tuyaux sans pression ni flux |
+| Carte des connexions de tuyau | Le parcours d'une table de hachage pour six entrées, quatre fois par tuyau et par tick |
+| Tapis vides | Le tick des tapis qui ne portent rien |
+| Factory Gauge | Les inspections de panneaux quand le bridage global est actif |
+| Recherche des Hose Pulley | Le décalage de liste et les recherches de chunk répétées pour chaque bloc exploré |
+| Rejeu des contrôles de Hose Pulley | Le parcours d'un corps sans fond où aucun fluide n'a bougé depuis le dernier contrôle |
+| Signal des Mechanical Crafter | La lecture de redstone des six voisins de chaque crafter à chaque tick |
+| Notifications des Redstone Link | Les mises à jour de voisins des liens dont le signal n'a pas changé |
+| Dispatch des behaviours | L'indirection par `Consumer` quand une block entity tick ses behaviours |
+
+### Stabilité
+
+- Refuse un NBT de contraption illisible ou corrompu avant que Create ne le lise.
+- Protège les collisions OBB continues quand Create expose un axe nul.
+- Écarte les entités de contraption invalides au chargement au lieu de planter le tick serveur.
+- Survit à un cache de capacité Create périmé au lieu de planter le tick serveur.
+
+### En option
+
+- Disparition plus rapide des objets physiques lâchés par les machines Create, désactivée par défaut.
+
+## Modèle de sécurité
+
+Chaque correctif répond à trois questions, toutes visibles dans le panneau d'administration :
+
+- **configured** : l'interrupteur est-il sur marche ?
+- **available** : le bytecode visé correspond-il à son empreinte ?
+- **effective** : le correctif tourne-t-il vraiment ?
+
+Un correctif ne s'applique que si la classe visée a le SHA-256 attendu *et* les membres et appels attendus. Un addon
+absent, une mise à jour de Create ou un bytecode inconnu désactivent le groupe concerné et laissent la logique
+d'origine intacte. Le mod démarre quand même normalement.
+
+Aucun cache ne survit à l'appel qui l'a créé si son invalidation n'est pas prouvée. Les métadonnées de recettes sont
+rangées par `RecipeManager` et reconstruites au rechargement des datapacks ; les cadres par appel sont vidés dans un
+bloc `finally` et remis à zéro à la réouverture, donc rien n'est réutilisé d'un tick à l'autre.
+
+La Hose Pulley est le seul correctif qui garde une mémoire entre les ticks. Une Hose Pulley posée sur un corps
+au-dessus du seuil de blocs de Create vérifie toutes les 16 secondes que le corps est toujours aussi grand. Le
+correctif note quelles sections de chunk ce contrôle a lues et compte, par section, les changements de bloc qui
+remplacent un fluide. Tant qu'aucun compteur n'a bougé et que chaque section est encore chargée, le contrôle suivant
+attend son nombre de ticks habituel et se termine comme celui de Create, sans parcourir le corps.
+
+## Administration
+
+```
+/arcadiapatchcreate panel                    ouvre le panneau d'administration
+/arcadiapatchcreate status                   état de chaque module sur une ligne
+/arcadiapatchcreate debug dump               rapport d'exécution détaillé
+/arcadiapatchcreate <module> enabled <bool>  active ou désactive un module
+/arcadiapatchcreate throttle mode <mode>     off | static <intervalle> | adaptive
+```
+
+Modules : `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `dispatch`, `crafter`,
+`redstoneLink`, `createDrops`.
+
+L'état est enregistré dans `config/arcadia-patch-create.properties` et réappliqué au démarrage.
+
+Le bridage global espace les inspections passives quand le serveur est chargé. En mode `adaptive`, l'intervalle suit
+le MSPT mesuré aux paliers 35 / 45 / 55 ms ; `static` utilise un intervalle fixe quelle que soit la charge.
+
+## Compilation
+
+```
+./gradlew clean build          (gradlew.bat sous Windows)
+```
+
+Le jar compilé se trouve dans `build/libs/`.
+
+Un serveur de développement avec tout Create permet de valider les correctifs dans un environnement réel :
+
+```
+./gradlew runServer
+```
+
+Lancé avec `-Darcadia_patch_create.verifyHosePulley=true`, le serveur fait tourner la recherche de fluide de Create
+à côté de la version corrigée, sur les mêmes entrées, et signale tout écart dans le log et dans `debug dump`. C'est
+plus lent que sans correctif : à garder pour les serveurs de test.
+
+## Organisation du dépôt
+
+- `src/main/java/.../bootstrap` : validation des empreintes, décide quels mixins s'appliquent
+- `src/main/java/.../mixin` : les correctifs eux-mêmes
+- `src/main/java/.../bridge` : accès directs à l'état de Create, à la place de la réflexion
+- `src/main/java/.../runtime` : état des correctifs, compteurs, persistance de la configuration
+- `src/main/java/.../command`, `.../menu`, `.../debug` : surface d'administration
+
+Les procédures de test, les benchmarks et les rapports d'analyse de serveurs restent internes et ne sont pas publiés
+avec le mod.
+
+## Politique de validation
+
+Un correctif n'est fusionné que s'il remplit toutes ces conditions :
+
+- démarrage propre du serveur avec et sans chaque addon optionnel
+- aucune régression de gameplay : aucune machine ralentie, aucune réaction retardée, aucun événement manqué
+- un gain mesuré sur le point chaud visé, vérifié par un profil A/B sur le même serveur, module désactivé puis activé,
+  corrigé par rapport à des types de blocs non corrigés pris comme référence
+- un périmètre étroit et un repli documenté vers le comportement d'origine
