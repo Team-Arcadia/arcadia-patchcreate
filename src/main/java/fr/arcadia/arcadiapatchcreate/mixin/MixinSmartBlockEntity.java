@@ -2,8 +2,9 @@ package fr.arcadia.arcadiapatchcreate.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import fr.arcadia.arcadiapatchcreate.bridge.BlockEntityBehaviourBridge;
-import fr.arcadia.arcadiapatchcreate.runtime.BehaviourDispatchSupport;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import java.util.Collection;
 import java.util.function.Consumer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class MixinSmartBlockEntity {
 
     @Shadow
-    public abstract Collection<?> getAllBehaviours();
+    public abstract Collection<BlockEntityBehaviour> getAllBehaviours();
 
     @WrapOperation(
         method = "tick",
@@ -42,21 +43,18 @@ public abstract class MixinSmartBlockEntity {
         remap = false
     )
     private void arcadiaPatchCreate$tickBehavioursDirectly(
-        MixinSmartBlockEntity self,
-        Consumer<?> action,
+        SmartBlockEntity self,
+        Consumer<BlockEntityBehaviour> action,
         Operation<Void> original
     ) {
-        Collection<?> registered = getAllBehaviours();
-        if (registered == null || registered.isEmpty() || !BehaviourDispatchSupport.canDispatch(registered)) {
+        if (!PatchRuntime.isBehaviourDispatchPatchEnabled()) {
             original.call(self, action);
             return;
         }
 
-        // canDispatch() proved every element is bridged, so no cast can fail midway and
-        // leave part of the collection ticked twice.
-        for (Object behaviour : registered) {
-            ((BlockEntityBehaviourBridge) behaviour).arcadiaPatchCreate$tickBehaviour();
+        for (BlockEntityBehaviour behaviour : getAllBehaviours()) {
+            behaviour.tick();
         }
-        BehaviourDispatchSupport.recordDispatch();
+        PatchRuntime.incrementBehaviourDispatches();
     }
 }
