@@ -33,6 +33,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
         ITEM_DRAIN,
         DISPATCH,
         CRAFTER,
+        HOSE_PULLEY,
         REDSTONE_LINK,
         DROPS,
         GLOBAL
@@ -41,8 +42,8 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
     private static final int CONTAINER_ROWS = 6;
     private static final int CONTAINER_SIZE = CONTAINER_ROWS * 9;
 
-    // Row 0: read-only health banner. Row 2: per-module pages, grouped by family.
-    // Row 4: system controls. Rows 1/3/5 stay empty as separators.
+    // Row 0: read-only health banner. Row 2, then row 3: per-module pages, grouped by family.
+    // Row 4: system controls. Rows 1 and 5 stay empty as separators.
     private static final int HEALTH_MSPT_SLOT = 2;
     private static final int HEALTH_THROTTLE_SLOT = 4;
     private static final int HEALTH_MODULES_SLOT = 6;
@@ -56,6 +57,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
     private static final int ROOT_FACTORY_SLOT = 23;
     private static final int ROOT_HEAT_JS_SLOT = 24;
     private static final int ROOT_DROPS_SLOT = 25;
+    private static final int ROOT_HOSE_PULLEY_SLOT = 27;
 
     private static final int ROOT_GLOBAL_SLOT = 38;
     private static final int ROOT_MASTER_SLOT = 40;
@@ -167,6 +169,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
             case ITEM_DRAIN -> handleItemDrainPage(slot, player);
             case DISPATCH -> handleDispatchPage(slot, player);
             case CRAFTER -> handleCrafterPage(slot, player);
+            case HOSE_PULLEY -> handleHosePulleyPage(slot, player);
             case REDSTONE_LINK -> handleRedstoneLinkPage(slot, player);
             case DROPS -> handleDropsPage(slot, button, clickType, player);
             case GLOBAL -> handleGlobalPage(slot, button, clickType, player);
@@ -185,6 +188,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
             case ROOT_ITEM_DRAIN_SLOT -> { page = Page.ITEM_DRAIN; message = "Opened Item Drain page"; }
             case ROOT_DISPATCH_SLOT -> { page = Page.DISPATCH; message = "Opened Behaviour Dispatch page"; }
             case ROOT_CRAFTER_SLOT -> { page = Page.CRAFTER; message = "Opened Crafter Signal page"; }
+            case ROOT_HOSE_PULLEY_SLOT -> { page = Page.HOSE_PULLEY; message = "Opened Hose Pulley page"; }
             case ROOT_REDSTONE_LINK_SLOT -> { page = Page.REDSTONE_LINK; message = "Opened Redstone Link page"; }
             case ROOT_DROPS_SLOT   -> { page = Page.DROPS;   message = "Opened Create Drops page"; }
             case ROOT_GLOBAL_SLOT  -> { page = Page.GLOBAL;  message = "Opened Global page"; }
@@ -255,6 +259,15 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
     private void handleCrafterPage(int slot, ServerPlayer player) {
         if (slot == PRIMARY_SLOT) {
             PatchRuntime.setCrafterSignalPatchEnabled(!PatchRuntime.isCrafterSignalPatchConfiguredEnabled());
+            player.displayClientMessage(Component.literal(buildActionMessage(slot)).withStyle(ChatFormatting.GRAY), true);
+        } else if (slot == TERTIARY_SLOT) {
+            AdminDebugReporter.sendToPlayer(player);
+        }
+    }
+
+    private void handleHosePulleyPage(int slot, ServerPlayer player) {
+        if (slot == PRIMARY_SLOT) {
+            PatchRuntime.setHosePulleyPatchEnabled(!PatchRuntime.isHosePulleyPatchConfiguredEnabled());
             player.displayClientMessage(Component.literal(buildActionMessage(slot)).withStyle(ChatFormatting.GRAY), true);
         } else if (slot == TERTIARY_SLOT) {
             AdminDebugReporter.sendToPlayer(player);
@@ -385,6 +398,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
                 case ITEM_DRAIN -> "Item Drain reuse: " + onOff(PatchRuntime.isItemDrainPatchConfiguredEnabled());
                 case DISPATCH -> "Behaviour dispatch: " + onOff(PatchRuntime.isBehaviourDispatchPatchConfiguredEnabled());
                 case CRAFTER -> "Crafter signal cache: " + onOff(PatchRuntime.isCrafterSignalPatchConfiguredEnabled());
+                case HOSE_PULLEY -> "Hose pulley search: " + onOff(PatchRuntime.isHosePulleyPatchConfiguredEnabled());
                 case REDSTONE_LINK -> "Redstone link skip: " + onOff(PatchRuntime.isRedstoneLinkPatchConfiguredEnabled());
                 case DROPS -> "Create drops: " + onOff(PatchRuntime.isCreatePhysicalItemsFastDespawnConfiguredEnabled());
                 case GLOBAL -> "Master switch: " + onOff(PatchRuntime.isMasterPatchEnabled());
@@ -397,7 +411,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
                 default -> "Panel refreshed";
             };
             case TERTIARY_SLOT -> switch (page) {
-                case FACTORY, HEAT_JS, ITEM_DRAIN, DISPATCH, CRAFTER, REDSTONE_LINK, DROPS -> "Debug dump sent to chat";
+                case FACTORY, HEAT_JS, ITEM_DRAIN, DISPATCH, CRAFTER, HOSE_PULLEY, REDSTONE_LINK, DROPS -> "Debug dump sent to chat";
                 case GLOBAL -> "Simulated MSPT: " + formatSimulatedMspt();
                 default -> "Debug dump sent to chat";
             };
@@ -418,6 +432,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
             case ITEM_DRAIN -> refreshItemDrain();
             case DISPATCH -> refreshDispatch();
             case CRAFTER -> refreshCrafter();
+            case HOSE_PULLEY -> refreshHosePulley();
             case REDSTONE_LINK -> refreshRedstoneLink();
             case DROPS -> refreshDrops();
             case GLOBAL -> refreshGlobal();
@@ -453,7 +468,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
         ));
     }
 
-    private static final int MODULE_COUNT = 8;
+    private static final int MODULE_COUNT = 9;
 
     private int countEffectiveModules() {
         int count = 0;
@@ -464,6 +479,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
         if (PatchRuntime.isHeatJsPatchEnabled()) count++;
         if (PatchRuntime.isBehaviourDispatchPatchEnabled()) count++;
         if (PatchRuntime.isCrafterSignalPatchEnabled()) count++;
+        if (PatchRuntime.isHosePulleyPatchEnabled()) count++;
         if (PatchRuntime.isRedstoneLinkPatchEnabled()) count++;
         return count;
     }
@@ -477,6 +493,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
         if (!PatchRuntime.isHeatJsPatchAvailable()) count++;
         if (!PatchRuntime.isBehaviourDispatchPatchAvailable()) count++;
         if (!PatchRuntime.isCrafterSignalPatchAvailable()) count++;
+        if (!PatchRuntime.isHosePulleyPatchAvailable()) count++;
         if (!PatchRuntime.isRedstoneLinkPatchAvailable()) count++;
         return count;
     }
@@ -544,6 +561,15 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
             "Available: " + yesNo(PatchRuntime.isCrafterSignalPatchAvailable()),
             "Effective: " + onOff(PatchRuntime.isCrafterSignalPatchEnabled()),
             "Cached: " + formatCount(PatchRuntime.getCrafterSignalReuses()),
+            "Left click: open page"
+        ));
+        container.setItem(ROOT_HOSE_PULLEY_SLOT, makeNavItem(
+            Items.BUCKET,
+            "Hose Pulley",
+            "Configured: " + onOff(PatchRuntime.isHosePulleyPatchConfiguredEnabled()),
+            "Available: " + yesNo(PatchRuntime.isHosePulleyPatchAvailable()),
+            "Effective: " + onOff(PatchRuntime.isHosePulleyPatchEnabled()),
+            "Searches: " + formatCount(PatchRuntime.getHosePulleySearches()),
             "Left click: open page"
         ));
         container.setItem(ROOT_REDSTONE_LINK_SLOT, makeNavItem(
@@ -806,6 +832,36 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
             "Forced refresh every 20 ticks"
         ));
         setSectionHelp("Crafter Signal page", "Caches the redstone read, invalidated the moment a neighbour changes");
+    }
+
+    private void refreshHosePulley() {
+        setBack();
+        container.setItem(PRIMARY_SLOT, makeActionItem(
+            PatchRuntime.isHosePulleyPatchConfiguredEnabled() ? Items.BUCKET : Items.REDSTONE,
+            "Toggle Hose Pulley Search",
+            "Configured: " + onOff(PatchRuntime.isHosePulleyPatchConfiguredEnabled()),
+            "Available: " + yesNo(PatchRuntime.isHosePulleyPatchAvailable()),
+            "Effective: " + onOff(PatchRuntime.isHosePulleyPatchEnabled()),
+            "Left click: toggle"
+        ));
+        container.setItem(TERTIARY_SLOT, makeActionItem(
+            Items.WRITABLE_BOOK,
+            "Debug Dump",
+            "Send the detailed runtime status to chat",
+            "Left click: send"
+        ));
+        container.setItem(STATUS_A_SLOT, makeInfoItem(
+            Items.LECTERN,
+            "Hose Pulley Status",
+            "Fast searches: " + formatCount(PatchRuntime.getHosePulleySearches()),
+            "Skipped validations: " + formatCount(PatchRuntime.getHosePulleyReplayedValidations())
+        ));
+        container.setItem(STATUS_B_SLOT, makeInfoItem(
+            Items.BOOK,
+            "Safety Scope",
+            "Master: " + onOff(PatchRuntime.isMasterPatchEnabled())
+        ));
+        setSectionHelp("Hose Pulley page", "Searches the fluid body faster and skips checks of a body nothing touched");
     }
 
     private void refreshRedstoneLink() {

@@ -78,6 +78,13 @@ public final class ArcadiaPatchCommands {
                         .executes(context -> setCrafterEnabled(context, PatchRuntime.isCrafterSignalPatchConfiguredEnabled()))
                         .then(Commands.argument("value", BoolArgumentType.bool())
                             .executes(context -> setCrafterEnabled(context, BoolArgumentType.getBool(context, "value"))))))
+                .then(Commands.literal("hosePulley")
+                    .then(Commands.literal("status")
+                        .executes(ArcadiaPatchCommands::hosePulleyStatus))
+                    .then(Commands.literal("enabled")
+                        .executes(context -> setHosePulleyEnabled(context, PatchRuntime.isHosePulleyPatchConfiguredEnabled()))
+                        .then(Commands.argument("value", BoolArgumentType.bool())
+                            .executes(context -> setHosePulleyEnabled(context, BoolArgumentType.getBool(context, "value"))))))
                 .then(Commands.literal("redstoneLink")
                     .then(Commands.literal("status")
                         .executes(ArcadiaPatchCommands::redstoneLinkStatus))
@@ -183,6 +190,10 @@ public final class ArcadiaPatchCommands {
                 + " reuses=" + PatchRuntime.getCrafterSignalReuses()
                 + " reads=" + PatchRuntime.getCrafterSignalReads()
                 + " invalidations=" + PatchRuntime.getCrafterSignalInvalidations()
+                + " | hosePulley=" + PatchRuntime.isHosePulleyPatchEnabled()
+                + " available=" + PatchRuntime.isHosePulleyPatchAvailable()
+                + " searches=" + PatchRuntime.getHosePulleySearches()
+                + " skippedValidations=" + PatchRuntime.getHosePulleyReplayedValidations()
                 + " | redstoneLink=" + PatchRuntime.isRedstoneLinkPatchEnabled()
                 + " available=" + PatchRuntime.isRedstoneLinkPatchAvailable()
                 + " skips=" + PatchRuntime.getRedstoneLinkSkips()
@@ -301,6 +312,18 @@ public final class ArcadiaPatchCommands {
         return 1;
     }
 
+    private static int hosePulleyStatus(CommandContext<CommandSourceStack> context) {
+        sendSuccess(
+            context.getSource(),
+            "Hose pulley search | configured=" + PatchRuntime.isHosePulleyPatchConfiguredEnabled()
+                + " available=" + PatchRuntime.isHosePulleyPatchAvailable()
+                + " effective=" + PatchRuntime.isHosePulleyPatchEnabled()
+                + " searches=" + PatchRuntime.getHosePulleySearches()
+                + " skippedValidations=" + PatchRuntime.getHosePulleyReplayedValidations()
+        );
+        return 1;
+    }
+
     private static int redstoneLinkStatus(CommandContext<CommandSourceStack> context) {
         sendSuccess(
             context.getSource(),
@@ -385,6 +408,12 @@ public final class ArcadiaPatchCommands {
     private static int setCrafterEnabled(CommandContext<CommandSourceStack> context, boolean enabled) {
         PatchRuntime.setCrafterSignalPatchEnabled(enabled);
         sendSuccess(context.getSource(), "Set crafter signal cache enabled=" + enabled);
+        return 1;
+    }
+
+    private static int setHosePulleyEnabled(CommandContext<CommandSourceStack> context, boolean enabled) {
+        PatchRuntime.setHosePulleyPatchEnabled(enabled);
+        sendSuccess(context.getSource(), "Set hose pulley search enabled=" + enabled);
         return 1;
     }
 

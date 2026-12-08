@@ -48,6 +48,12 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "com.simibubi.create.foundation.ICapabilityProvider$BlockCapabilityCacheProvider";
     private static final String SMART_BLOCK_ENTITY =
         "com.simibubi.create.foundation.blockEntity.SmartBlockEntity";
+    private static final String FLUID_MANIPULATION =
+        "com.simibubi.create.content.fluids.transfer.FluidManipulationBehaviour";
+    private static final String FLUID_DRAINING =
+        "com.simibubi.create.content.fluids.transfer.FluidDrainingBehaviour";
+    private static final String FLUID_FILLING =
+        "com.simibubi.create.content.fluids.transfer.FluidFillingBehaviour";
 
     // Fingerprint the exact implementations whose remaining bytecode is skipped or
     // whose result is reused. A future upstream build may keep every signature while
@@ -78,6 +84,12 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "83c5f5de93d2c2702f22f6f072dc9cf3ac7a705c12c34c1023224fe174e62bab";
     private static final String SMART_BLOCK_ENTITY_6_0_10_SHA256 =
         "6e5272cffba116187a6c37a36321e1e76e67bb206f8d8804d60f9a92ee1ef2f9";
+    private static final String FLUID_MANIPULATION_6_0_10_SHA256 =
+        "21bbd3e63fa4b25c43633af807a2d8f8b701535a5ed492ddad88dec0d78b7ae9";
+    private static final String FLUID_DRAINING_6_0_10_SHA256 =
+        "b3b11db74e2ce89f7b9a6f606574e5a74b4d2b78ca3de9483b19649efbb4660f";
+    private static final String FLUID_FILLING_6_0_10_SHA256 =
+        "e9bdb997632ff62e4f2d7fd6f18b7d409a1603b9066a272f30bf61dc44195b47";
 
     private static final Member GET_WORLD = new Member("getWorld", "()Lnet/minecraft/world/level/Level;");
     private static final Member GET_POS = new Member("getPos", "()Lnet/minecraft/core/BlockPos;");
@@ -116,6 +128,20 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "find",
         "(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;"
     );
+    private static final Member FLUID_SEARCH = new Member(
+        "search",
+        "(Lnet/minecraft/world/level/material/Fluid;Ljava/util/List;Ljava/util/Set;"
+            + "Ljava/util/function/BiConsumer;Z)Lnet/minecraft/world/level/material/Fluid;"
+    );
+    private static final Member DRAIN_VALIDATION = new Member("continueValidation", "()V");
+    private static final Member FILL_VALIDATION =
+        new Member("continueValidation", "(Lnet/minecraft/world/level/material/Fluid;)V");
+    private static final Member TRY_DEPOSIT = new Member(
+        "tryDeposit",
+        "(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Z)Z"
+    );
+    private static final Member SOFT_RESET = new Member("softReset", "(Lnet/minecraft/core/BlockPos;)V");
+
     private static final Invocation CAN_EMPTY_INVOCATION = new Invocation(
         GENERIC_ITEM_EMPTYING,
         "canItemBeEmptied",
@@ -149,6 +175,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 isRedstoneLinkTargetCompatible();
             case "MixinMechanicalCrafterBlock", "MixinMechanicalCrafterBlockEntity" ->
                 isCrafterSignalTargetCompatible();
+            case "MixinFluidManipulationBehaviour", "MixinFluidDrainingBehaviour",
+                "MixinFluidFillingBehaviour", "MixinLevelChunkSection" -> isHosePulleyTargetCompatible();
             default -> true;
         };
     }
@@ -245,6 +273,30 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
             && block.hasInvocation(REDSTONE_LINK_TICK, new Invocation(
                 "net.minecraft.server.level.ServerLevel", "blockUpdated",
                 "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V"));
+    }
+
+    /**
+     * The search is replaced as a whole and its checks are replayed from what they last read, so
+     * the three classes are fingerprinted, along with the calls the replay stands in for.
+     */
+    public static boolean isHosePulleyTargetCompatible() {
+        ClassShape manipulation = shape(FLUID_MANIPULATION);
+        ClassShape draining = shape(FLUID_DRAINING);
+        ClassShape filling = shape(FLUID_FILLING);
+        return manipulation.hasFingerprint(FLUID_MANIPULATION_6_0_10_SHA256)
+            && draining.hasFingerprint(FLUID_DRAINING_6_0_10_SHA256)
+            && filling.hasFingerprint(FLUID_FILLING_6_0_10_SHA256)
+            && manipulation.hasMethod(FLUID_SEARCH)
+            && draining.hasField(new Member("validationFrontier", "Ljava/util/List;"))
+            && draining.hasMethod(new Member("revalidate", "(Lnet/minecraft/core/BlockPos;)V"))
+            && draining.hasMethod(SOFT_RESET)
+            && draining.hasInvocation(DRAIN_VALIDATION, new Invocation(
+                FLUID_DRAINING, FLUID_SEARCH.name(), FLUID_SEARCH.descriptor()))
+            && filling.hasField(new Member("infinityCheckFrontier", "Ljava/util/List;"))
+            && filling.hasInvocation(FILL_VALIDATION, new Invocation(
+                FLUID_FILLING, FLUID_SEARCH.name(), FLUID_SEARCH.descriptor()))
+            && filling.hasInvocation(TRY_DEPOSIT, new Invocation(
+                FLUID_FILLING, SOFT_RESET.name(), SOFT_RESET.descriptor()));
     }
 
     /** Crash guard: only needs the method to exist, and the exact class it wraps. */

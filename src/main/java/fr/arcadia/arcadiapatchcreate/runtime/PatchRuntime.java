@@ -21,6 +21,7 @@ public final class PatchRuntime {
         ArcadiaMixinPlugin.isCrafterSignalTargetCompatible();
     private static final boolean BEHAVIOUR_DISPATCH_AVAILABLE =
         ArcadiaMixinPlugin.isBehaviourDispatchTargetCompatible();
+    private static final boolean HOSE_PULLEY_AVAILABLE = ArcadiaMixinPlugin.isHosePulleyTargetCompatible();
 
     public enum ThrottleMode {
         OFF,
@@ -39,6 +40,7 @@ public final class PatchRuntime {
     private static volatile boolean crafterSignalEnabled = true;
     private static volatile boolean redstoneLinkEnabled = true;
     private static volatile boolean capabilityGuardEnabled = true;
+    private static volatile boolean hosePulleyEnabled = true;
     private static volatile boolean createPhysicalItemsFastDespawnEnabled = false;
 
     // --- Throttle configuration ---
@@ -73,6 +75,8 @@ public final class PatchRuntime {
     private static long redstoneLinkSkips;
     private static long crafterSignalReuses;
     private static long crafterSignalReads;
+    private static long hosePulleySearches;
+    private static long hosePulleyReplayedValidations;
 
     private static final AtomicLong fluidInspectionFailures = new AtomicLong();
     private static final AtomicLong factoryGaugeForcedRuns = new AtomicLong();
@@ -403,6 +407,41 @@ public final class PatchRuntime {
         return redstoneLinkNotifications.get();
     }
 
+    // --- Hose Pulley fluid search ---
+
+    public static boolean isHosePulleyPatchEnabled() {
+        return masterPatchEnabled && hosePulleyEnabled && HOSE_PULLEY_AVAILABLE;
+    }
+
+    public static boolean isHosePulleyPatchAvailable() {
+        return HOSE_PULLEY_AVAILABLE;
+    }
+
+    public static boolean isHosePulleyPatchConfiguredEnabled() {
+        return hosePulleyEnabled;
+    }
+
+    public static void setHosePulleyPatchEnabled(boolean enabled) {
+        hosePulleyEnabled = enabled;
+        PatchConfigStore.saveFromRuntime();
+    }
+
+    public static void incrementHosePulleySearches() {
+        hosePulleySearches++;
+    }
+
+    public static long getHosePulleySearches() {
+        return hosePulleySearches;
+    }
+
+    public static void incrementHosePulleyReplayedValidations() {
+        hosePulleyReplayedValidations++;
+    }
+
+    public static long getHosePulleyReplayedValidations() {
+        return hosePulleyReplayedValidations;
+    }
+
     // --- Capability cache crash guard ---
 
     public static boolean isCapabilityGuardEnabled() {
@@ -602,6 +641,7 @@ public final class PatchRuntime {
         boolean crafterSignal,
         boolean redstoneLink,
         boolean capabilityGuard,
+        boolean hosePulley,
         boolean createDropsEnabled,
         ThrottleMode throttleMode,
         int staticInterval,
@@ -617,6 +657,7 @@ public final class PatchRuntime {
         crafterSignalEnabled = crafterSignal;
         redstoneLinkEnabled = redstoneLink;
         capabilityGuardEnabled = capabilityGuard;
+        hosePulleyEnabled = hosePulley;
         createPhysicalItemsFastDespawnEnabled = createDropsEnabled;
         globalThrottleMode = throttleMode;
         globalStaticInterval = clampInterval(staticInterval);

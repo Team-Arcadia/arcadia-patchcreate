@@ -1,5 +1,6 @@
 package fr.arcadia.arcadiapatchcreate.debug;
 
+import fr.arcadia.arcadiapatchcreate.runtime.FluidSearchVerifier;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
@@ -82,6 +83,17 @@ public final class AdminDebugReporter {
                 + " reads=" + compact(PatchRuntime.getCrafterSignalReads())
                 + " invalidations=" + compact(PatchRuntime.getCrafterSignalInvalidations())
         );
+        sendLine(
+            source,
+            "Hose pulley: configured=" + onOff(PatchRuntime.isHosePulleyPatchConfiguredEnabled())
+                + " available=" + yesNo(PatchRuntime.isHosePulleyPatchAvailable())
+                + " effective=" + onOff(PatchRuntime.isHosePulleyPatchEnabled())
+                + " searches=" + compact(PatchRuntime.getHosePulleySearches())
+                + " skippedValidations=" + compact(PatchRuntime.getHosePulleyReplayedValidations())
+        );
+        if (FluidSearchVerifier.ENABLED) {
+            sendLine(source, "Hose pulley verification: " + FluidSearchVerifier.describe());
+        }
         sendLine(
             source,
             "Redstone Link: configured=" + onOff(PatchRuntime.isRedstoneLinkPatchConfiguredEnabled())

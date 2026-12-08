@@ -33,6 +33,7 @@ public final class PatchConfigStore {
                 || !properties.containsKey("crafterSignal.enabled")
                 || !properties.containsKey("redstoneLink.enabled")
                 || !properties.containsKey("capabilityGuard.enabled")
+                || !properties.containsKey("hosePulley.enabled")
                 || !"false".equalsIgnoreCase(properties.getProperty("chute.enabled"))
                 || !"false".equalsIgnoreCase(properties.getProperty("arm.enabled"));
             PatchRuntime.applyPersistedState(
@@ -46,6 +47,7 @@ public final class PatchConfigStore {
                 getBoolean(properties, "crafterSignal.enabled", true),
                 getBoolean(properties, "redstoneLink.enabled", true),
                 getBoolean(properties, "capabilityGuard.enabled", true),
+                getBoolean(properties, "hosePulley.enabled", true),
                 getBoolean(properties, "createDrops.enabled", false),
                 getMode(properties.getProperty("throttle.mode", "OFF")),
                 getInt(properties, "throttle.staticInterval", 2, 1, 5),
@@ -88,6 +90,10 @@ public final class PatchConfigStore {
         properties.setProperty(
             "crafterSignal.enabled",
             Boolean.toString(PatchRuntime.isCrafterSignalPatchConfiguredEnabled())
+        );
+        properties.setProperty(
+            "hosePulley.enabled",
+            Boolean.toString(PatchRuntime.isHosePulleyPatchConfiguredEnabled())
         );
         // Keep the removed 1.4.3 setting explicitly disabled for rollback safety.
         properties.setProperty("arm.enabled", "false");
