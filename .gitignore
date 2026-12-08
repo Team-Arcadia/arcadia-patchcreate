@@ -26,6 +26,11 @@ reports/
 # analysis reports. These describe live production servers, so they stay local
 # and are never published with the mod. Only the code and the root README ship.
 docs/
+ERROR_LOG.md
+CLAUDE.md
+.claude/
+test-procedures/
+TEST_PROCEDURE_*.html
 *.png
 *.jpg
 *.jpeg
