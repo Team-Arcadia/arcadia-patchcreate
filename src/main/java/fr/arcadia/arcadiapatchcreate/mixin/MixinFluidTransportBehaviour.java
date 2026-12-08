@@ -19,8 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "com.simibubi.create.content.fluids.FluidTransportBehaviour", remap = false)
 public abstract class MixinFluidTransportBehaviour {
 
-    private static final long SKIP_LOG_INTERVAL = 262_144L;
-
     @Inject(
         method = "tick",
         at = @At(
@@ -66,14 +64,7 @@ public abstract class MixinFluidTransportBehaviour {
             ((PipeConnectionBridge) connection).arcadiaPatchCreate$settleIdleState(world, pos);
         }
 
-        long skipped = PatchRuntime.incrementFluidSkips();
-        if (skipped <= 3 || skipped % SKIP_LOG_INTERVAL == 0) {
-            ArcadiaPatchCreate.LOGGER.info(
-                "[ArcadiaPatchCreate] Skipped {} fully idle Create fluid pipe ticks. Latest position: {}",
-                skipped,
-                pos
-            );
-        }
+        PatchRuntime.incrementFluidSkips();
         ci.cancel();
     }
 

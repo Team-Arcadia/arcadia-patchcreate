@@ -1,5 +1,6 @@
 package fr.arcadia.arcadiapatchcreate.mixin;
 
+import com.simibubi.create.content.fluids.PipeConnection;
 import fr.arcadia.arcadiapatchcreate.bridge.PipeConnectionBridge;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -11,8 +12,6 @@ import org.spongepowered.asm.mixin.Shadow;
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.fluids.PipeConnection", remap = false)
 public abstract class MixinPipeConnectionBridge implements PipeConnectionBridge {
-
-    private static final String STANDARD_PIPE_CONNECTION = "com.simibubi.create.content.fluids.PipeConnection";
 
     @Shadow
     private Optional<?> source;
@@ -31,7 +30,7 @@ public abstract class MixinPipeConnectionBridge implements PipeConnectionBridge 
 
     @Override
     public boolean arcadiaPatchCreate$isStandardIdleConnection() {
-        return STANDARD_PIPE_CONNECTION.equals(getClass().getName()) && !hasPressure() && !hasFlow();
+        return ((Object) this).getClass() == PipeConnection.class && !hasPressure() && !hasFlow();
     }
 
     @Override

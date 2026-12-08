@@ -64,10 +64,17 @@ public final class PatchRuntime {
     private static volatile boolean averageTickTimeFailureLogged;
 
     // --- Counters ---
-    private static final AtomicLong beltSkips = new AtomicLong();
-    private static final AtomicLong fluidSkips = new AtomicLong();
+    // The first group is bumped by every block entity on every tick. The server thread is its only
+    // writer, so plain fields do: a reader on another thread may see a slightly stale statistic.
+    private static long beltSkips;
+    private static long fluidSkips;
+    private static long factoryGaugeSkips;
+    private static long behaviourDispatches;
+    private static long redstoneLinkSkips;
+    private static long crafterSignalReuses;
+    private static long crafterSignalReads;
+
     private static final AtomicLong fluidInspectionFailures = new AtomicLong();
-    private static final AtomicLong factoryGaugeSkips = new AtomicLong();
     private static final AtomicLong factoryGaugeForcedRuns = new AtomicLong();
     private static final AtomicLong heatJsCacheHits = new AtomicLong();
     private static final AtomicLong heatJsCacheMisses = new AtomicLong();
@@ -77,12 +84,8 @@ public final class PatchRuntime {
     private static final AtomicLong itemDrainReuses = new AtomicLong();
     private static final AtomicLong itemDrainFallbacks = new AtomicLong();
     private static final AtomicLong fluidMapCompactions = new AtomicLong();
-    private static final AtomicLong behaviourDispatches = new AtomicLong();
     private static final AtomicLong capabilityGuardCatches = new AtomicLong();
-    private static final AtomicLong redstoneLinkSkips = new AtomicLong();
     private static final AtomicLong redstoneLinkNotifications = new AtomicLong();
-    private static final AtomicLong crafterSignalReuses = new AtomicLong();
-    private static final AtomicLong crafterSignalReads = new AtomicLong();
     private static final AtomicLong crafterSignalInvalidations = new AtomicLong();
     private static final AtomicLong createPhysicalItemMarks = new AtomicLong();
 
@@ -120,11 +123,11 @@ public final class PatchRuntime {
     }
 
     public static long incrementBeltSkips() {
-        return beltSkips.incrementAndGet();
+        return ++beltSkips;
     }
 
     public static long getBeltSkips() {
-        return beltSkips.get();
+        return beltSkips;
     }
 
     // --- Fluid ---
@@ -147,11 +150,11 @@ public final class PatchRuntime {
     }
 
     public static long incrementFluidSkips() {
-        return fluidSkips.incrementAndGet();
+        return ++fluidSkips;
     }
 
     public static long getFluidSkips() {
-        return fluidSkips.get();
+        return fluidSkips;
     }
 
     public static long incrementFluidInspectionFailures() {
@@ -178,11 +181,11 @@ public final class PatchRuntime {
     }
 
     public static long incrementFactoryGaugeSkips() {
-        return factoryGaugeSkips.incrementAndGet();
+        return ++factoryGaugeSkips;
     }
 
     public static long getFactoryGaugeSkips() {
-        return factoryGaugeSkips.get();
+        return factoryGaugeSkips;
     }
 
     public static long incrementFactoryGaugeForcedRuns() {
@@ -315,11 +318,11 @@ public final class PatchRuntime {
     }
 
     public static long incrementBehaviourDispatches() {
-        return behaviourDispatches.incrementAndGet();
+        return ++behaviourDispatches;
     }
 
     public static long getBehaviourDispatches() {
-        return behaviourDispatches.get();
+        return behaviourDispatches;
     }
 
     // --- Mechanical Crafter redstone signal cache ---
@@ -342,19 +345,19 @@ public final class PatchRuntime {
     }
 
     public static long incrementCrafterSignalReuses() {
-        return crafterSignalReuses.incrementAndGet();
+        return ++crafterSignalReuses;
     }
 
     public static long getCrafterSignalReuses() {
-        return crafterSignalReuses.get();
+        return crafterSignalReuses;
     }
 
     public static long incrementCrafterSignalReads() {
-        return crafterSignalReads.incrementAndGet();
+        return ++crafterSignalReads;
     }
 
     public static long getCrafterSignalReads() {
-        return crafterSignalReads.get();
+        return crafterSignalReads;
     }
 
     public static long incrementCrafterSignalInvalidations() {
@@ -385,11 +388,11 @@ public final class PatchRuntime {
     }
 
     public static long incrementRedstoneLinkSkips() {
-        return redstoneLinkSkips.incrementAndGet();
+        return ++redstoneLinkSkips;
     }
 
     public static long getRedstoneLinkSkips() {
-        return redstoneLinkSkips.get();
+        return redstoneLinkSkips;
     }
 
     public static long incrementRedstoneLinkNotifications() {
