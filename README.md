@@ -8,8 +8,8 @@ original logic whenever anything is unexpected.
 
 Project links:
 
-- Repository: `https://github.com/Team-Arcadia/arcadia-patch-create`
-- Issues: `https://github.com/Team-Arcadia/arcadia-patch-create/issues`
+- Repository: `https://github.com/Team-Arcadia/arcadia-patchcreate`
+- Issues: `https://github.com/Team-Arcadia/arcadia-patchcreate/issues`
 
 ## Supported environment
 
@@ -140,8 +140,8 @@ Il retire du travail inutile à Create et à quelques-uns de ses addons, sans ch
 Chaque optimisation s'active et se désactive en jeu, n'est appliquée que sur une empreinte de bytecode exacte, et
 laisse la logique d'origine en place au moindre doute.
 
-- Dépôt : `https://github.com/Team-Arcadia/arcadia-patch-create`
-- Tickets : `https://github.com/Team-Arcadia/arcadia-patch-create/issues`
+- Dépôt : `https://github.com/Team-Arcadia/arcadia-patchcreate`
+- Tickets : `https://github.com/Team-Arcadia/arcadia-patchcreate/issues`
 
 ## Environnement pris en charge
 
