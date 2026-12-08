@@ -4,6 +4,18 @@ All notable changes to Arcadia Patch Create are documented here.
 
 ---
 
+## [Unreleased]
+
+### Removed
+
+- **Behaviour dispatch** — Measured on 9,300 Create block entities: no gain, so the module, its `dispatch` command and its panel page are gone. Old configs still load fine.
+
+### Retraits
+
+- **Dispatch des behaviours** — Mesuré sur 9 300 block entities Create : aucun gain. Le module, sa commande `dispatch` et sa page du panneau s'en vont. Les anciennes configs se chargent sans souci.
+
+---
+
 ## [1.4.9] - 2026-12-08
 
 ### Fixed

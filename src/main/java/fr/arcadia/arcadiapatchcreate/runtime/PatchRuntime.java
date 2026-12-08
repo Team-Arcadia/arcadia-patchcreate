@@ -19,8 +19,6 @@ public final class PatchRuntime {
         ArcadiaMixinPlugin.isRedstoneLinkTargetCompatible();
     private static final boolean CRAFTER_SIGNAL_AVAILABLE =
         ArcadiaMixinPlugin.isCrafterSignalTargetCompatible();
-    private static final boolean BEHAVIOUR_DISPATCH_AVAILABLE =
-        ArcadiaMixinPlugin.isBehaviourDispatchTargetCompatible();
     private static final boolean HOSE_PULLEY_AVAILABLE = ArcadiaMixinPlugin.isHosePulleyTargetCompatible();
 
     public enum ThrottleMode {
@@ -36,7 +34,6 @@ public final class PatchRuntime {
     private static volatile boolean factoryGaugeEnabled = true;
     private static volatile boolean heatJsPatchEnabled = true;
     private static volatile boolean itemDrainPatchEnabled = true;
-    private static volatile boolean behaviourDispatchEnabled = true;
     private static volatile boolean crafterSignalEnabled = true;
     private static volatile boolean redstoneLinkEnabled = true;
     private static volatile boolean capabilityGuardEnabled = true;
@@ -71,7 +68,6 @@ public final class PatchRuntime {
     private static long beltSkips;
     private static long fluidSkips;
     private static long factoryGaugeSkips;
-    private static long behaviourDispatches;
     private static long redstoneLinkSkips;
     private static long crafterSignalReuses;
     private static long crafterSignalReads;
@@ -300,33 +296,6 @@ public final class PatchRuntime {
 
     public static long getFluidMapCompactions() {
         return fluidMapCompactions.get();
-    }
-
-    // --- SmartBlockEntity behaviour dispatch ---
-
-    public static boolean isBehaviourDispatchPatchEnabled() {
-        return masterPatchEnabled && behaviourDispatchEnabled && BEHAVIOUR_DISPATCH_AVAILABLE;
-    }
-
-    public static boolean isBehaviourDispatchPatchAvailable() {
-        return BEHAVIOUR_DISPATCH_AVAILABLE;
-    }
-
-    public static boolean isBehaviourDispatchPatchConfiguredEnabled() {
-        return behaviourDispatchEnabled;
-    }
-
-    public static void setBehaviourDispatchPatchEnabled(boolean enabled) {
-        behaviourDispatchEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static long incrementBehaviourDispatches() {
-        return ++behaviourDispatches;
-    }
-
-    public static long getBehaviourDispatches() {
-        return behaviourDispatches;
     }
 
     // --- Mechanical Crafter redstone signal cache ---
@@ -637,7 +606,6 @@ public final class PatchRuntime {
         boolean factoryEnabled,
         boolean heatJsEnabled,
         boolean itemDrainEnabled,
-        boolean behaviourDispatch,
         boolean crafterSignal,
         boolean redstoneLink,
         boolean capabilityGuard,
@@ -653,7 +621,6 @@ public final class PatchRuntime {
         factoryGaugeEnabled = factoryEnabled;
         heatJsPatchEnabled = heatJsEnabled;
         itemDrainPatchEnabled = itemDrainEnabled;
-        behaviourDispatchEnabled = behaviourDispatch;
         crafterSignalEnabled = crafterSignal;
         redstoneLinkEnabled = redstoneLink;
         capabilityGuardEnabled = capabilityGuard;

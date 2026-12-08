@@ -29,13 +29,13 @@ public final class PatchConfigStore {
             properties.load(input);
             migrationRequired = !properties.containsKey("heatJs.enabled")
                 || !properties.containsKey("itemDrain.enabled")
-                || !properties.containsKey("behaviourDispatch.enabled")
                 || !properties.containsKey("crafterSignal.enabled")
                 || !properties.containsKey("redstoneLink.enabled")
                 || !properties.containsKey("capabilityGuard.enabled")
                 || !properties.containsKey("hosePulley.enabled")
                 || !"false".equalsIgnoreCase(properties.getProperty("chute.enabled"))
-                || !"false".equalsIgnoreCase(properties.getProperty("arm.enabled"));
+                || !"false".equalsIgnoreCase(properties.getProperty("arm.enabled"))
+                || !"false".equalsIgnoreCase(properties.getProperty("behaviourDispatch.enabled"));
             PatchRuntime.applyPersistedState(
                 getBoolean(properties, "master.enabled", true),
                 getBoolean(properties, "belt.enabled", true),
@@ -43,7 +43,6 @@ public final class PatchConfigStore {
                 getBoolean(properties, "factoryGauge.enabled", true),
                 getBoolean(properties, "heatJs.enabled", true),
                 getBoolean(properties, "itemDrain.enabled", true),
-                getBoolean(properties, "behaviourDispatch.enabled", true),
                 getBoolean(properties, "crafterSignal.enabled", true),
                 getBoolean(properties, "redstoneLink.enabled", true),
                 getBoolean(properties, "capabilityGuard.enabled", true),
@@ -76,10 +75,6 @@ public final class PatchConfigStore {
         properties.setProperty("heatJs.enabled", Boolean.toString(PatchRuntime.isHeatJsPatchConfiguredEnabled()));
         properties.setProperty("itemDrain.enabled", Boolean.toString(PatchRuntime.isItemDrainPatchConfiguredEnabled()));
         properties.setProperty(
-            "behaviourDispatch.enabled",
-            Boolean.toString(PatchRuntime.isBehaviourDispatchPatchConfiguredEnabled())
-        );
-        properties.setProperty(
             "capabilityGuard.enabled",
             Boolean.toString(PatchRuntime.isCapabilityGuardConfiguredEnabled())
         );
@@ -95,6 +90,8 @@ public final class PatchConfigStore {
             "hosePulley.enabled",
             Boolean.toString(PatchRuntime.isHosePulleyPatchConfiguredEnabled())
         );
+        // Keep the removed 1.4.9 setting explicitly disabled for rollback safety.
+        properties.setProperty("behaviourDispatch.enabled", "false");
         // Keep the removed 1.4.3 setting explicitly disabled for rollback safety.
         properties.setProperty("arm.enabled", "false");
         // Keep the removed 1.4.2 setting explicitly disabled for rollback safety.

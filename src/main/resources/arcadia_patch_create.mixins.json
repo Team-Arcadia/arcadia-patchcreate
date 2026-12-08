@@ -31,7 +31,6 @@
     "MixinRecipeManager",
     "MixinRedstoneLinkBlock",
     "MixinRedstoneLinkBlockEntityBridge",
-    "MixinSmartBlockEntity",
     "MixinItemEntityFastDespawn"
   ],
   "client": [],

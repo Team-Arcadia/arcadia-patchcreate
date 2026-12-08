@@ -46,8 +46,6 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity";
     private static final String CAPABILITY_PROVIDER =
         "com.simibubi.create.foundation.ICapabilityProvider$BlockCapabilityCacheProvider";
-    private static final String SMART_BLOCK_ENTITY =
-        "com.simibubi.create.foundation.blockEntity.SmartBlockEntity";
     private static final String FLUID_MANIPULATION =
         "com.simibubi.create.content.fluids.transfer.FluidManipulationBehaviour";
     private static final String FLUID_DRAINING =
@@ -82,8 +80,6 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "4b22e991c8c1c4bf091fee66fcf711890a1a5b30f65ebab08f816efb0600fd9b";
     private static final String CAPABILITY_PROVIDER_6_0_10_SHA256 =
         "83c5f5de93d2c2702f22f6f072dc9cf3ac7a705c12c34c1023224fe174e62bab";
-    private static final String SMART_BLOCK_ENTITY_6_0_10_SHA256 =
-        "6e5272cffba116187a6c37a36321e1e76e67bb206f8d8804d60f9a92ee1ef2f9";
     private static final String FLUID_MANIPULATION_6_0_10_SHA256 =
         "21bbd3e63fa4b25c43633af807a2d8f8b701535a5ed492ddad88dec0d78b7ae9";
     private static final String FLUID_DRAINING_6_0_10_SHA256 =
@@ -169,7 +165,6 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 "MixinPipeConnectionBridge", "MixinFluidTransportBehaviour" -> isFluidTargetCompatible();
             case "MixinGenericItemEmptying", "MixinItemDrainBlockEntity" -> isItemDrainTargetCompatible();
             case "MixinHeatRecipeContext", "MixinRecipeManager" -> isHeatJsTargetCompatible();
-            case "MixinSmartBlockEntity" -> isBehaviourDispatchTargetCompatible();
             case "MixinCreateBlockCapabilityCacheProvider" -> isCapabilityGuardTargetCompatible();
             case "MixinRedstoneLinkBlock", "MixinRedstoneLinkBlockEntityBridge" ->
                 isRedstoneLinkTargetCompatible();
@@ -217,25 +212,6 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         return heat.hasFingerprint(HEAT_CONTEXT_0_0_6_SHA256)
             && heat.hasMethod(HEAT_OF)
             && heat.hasMethod(HEAT_CONSTRUCTOR);
-    }
-
-    /**
-     * The direct dispatch is only equivalent while tick() delegates to forEachBehaviour and
-     * behaviours live in the shadowed map. Both the class fingerprint and that exact call are
-     * verified, and the bridge on BlockEntityBehaviour must be applicable too.
-     */
-    public static boolean isBehaviourDispatchTargetCompatible() {
-        ClassShape smart = shape(SMART_BLOCK_ENTITY);
-        ClassShape behaviour = shape(BLOCK_ENTITY_BEHAVIOUR);
-        return smart.hasFingerprint(SMART_BLOCK_ENTITY_6_0_10_SHA256)
-            && behaviour.hasFingerprint(BLOCK_ENTITY_BEHAVIOUR_6_0_10_SHA256)
-            && smart.hasField(new Member("behaviours", "Ljava/util/Map;"))
-            && smart.hasMethod(new Member("getAllBehaviours", "()Ljava/util/Collection;"))
-            && smart.hasMethod(TICK)
-            && smart.hasInvocation(TICK, new Invocation(
-                SMART_BLOCK_ENTITY, "forEachBehaviour", "(Ljava/util/function/Consumer;)V"))
-            && behaviour.hasMethod(TICK)
-            && blockEntityBehaviourCompatible();
     }
 
     /**

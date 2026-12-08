@@ -69,13 +69,6 @@ public final class AdminDebugReporter {
         );
         sendLine(
             source,
-            "Behaviour dispatch: configured=" + onOff(PatchRuntime.isBehaviourDispatchPatchConfiguredEnabled())
-                + " available=" + yesNo(PatchRuntime.isBehaviourDispatchPatchAvailable())
-                + " effective=" + onOff(PatchRuntime.isBehaviourDispatchPatchEnabled())
-                + " ticks=" + compact(PatchRuntime.getBehaviourDispatches())
-        );
-        sendLine(
-            source,
             "Crafter signal: configured=" + onOff(PatchRuntime.isCrafterSignalPatchConfiguredEnabled())
                 + " available=" + yesNo(PatchRuntime.isCrafterSignalPatchAvailable())
                 + " effective=" + onOff(PatchRuntime.isCrafterSignalPatchEnabled())

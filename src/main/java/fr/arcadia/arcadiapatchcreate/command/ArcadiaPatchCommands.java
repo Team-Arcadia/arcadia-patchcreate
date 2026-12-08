@@ -64,13 +64,6 @@ public final class ArcadiaPatchCommands {
                         .executes(context -> setItemDrainEnabled(context, PatchRuntime.isItemDrainPatchConfiguredEnabled()))
                         .then(Commands.argument("value", BoolArgumentType.bool())
                             .executes(context -> setItemDrainEnabled(context, BoolArgumentType.getBool(context, "value"))))))
-                .then(Commands.literal("dispatch")
-                    .then(Commands.literal("status")
-                        .executes(ArcadiaPatchCommands::dispatchStatus))
-                    .then(Commands.literal("enabled")
-                        .executes(context -> setDispatchEnabled(context, PatchRuntime.isBehaviourDispatchPatchConfiguredEnabled()))
-                        .then(Commands.argument("value", BoolArgumentType.bool())
-                            .executes(context -> setDispatchEnabled(context, BoolArgumentType.getBool(context, "value"))))))
                 .then(Commands.literal("crafter")
                     .then(Commands.literal("status")
                         .executes(ArcadiaPatchCommands::crafterStatus))
@@ -182,9 +175,6 @@ public final class ArcadiaPatchCommands {
                 + " captures=" + PatchRuntime.getItemDrainCaptures()
                 + " reuses=" + PatchRuntime.getItemDrainReuses()
                 + " fallbacks=" + PatchRuntime.getItemDrainFallbacks()
-                + " | dispatch=" + PatchRuntime.isBehaviourDispatchPatchEnabled()
-                + " available=" + PatchRuntime.isBehaviourDispatchPatchAvailable()
-                + " ticks=" + PatchRuntime.getBehaviourDispatches()
                 + " | crafter=" + PatchRuntime.isCrafterSignalPatchEnabled()
                 + " available=" + PatchRuntime.isCrafterSignalPatchAvailable()
                 + " reuses=" + PatchRuntime.getCrafterSignalReuses()
@@ -288,17 +278,6 @@ public final class ArcadiaPatchCommands {
         return 1;
     }
 
-    private static int dispatchStatus(CommandContext<CommandSourceStack> context) {
-        sendSuccess(
-            context.getSource(),
-            "Behaviour dispatch | configured=" + PatchRuntime.isBehaviourDispatchPatchConfiguredEnabled()
-                + " available=" + PatchRuntime.isBehaviourDispatchPatchAvailable()
-                + " effective=" + PatchRuntime.isBehaviourDispatchPatchEnabled()
-                + " ticks=" + PatchRuntime.getBehaviourDispatches()
-        );
-        return 1;
-    }
-
     private static int crafterStatus(CommandContext<CommandSourceStack> context) {
         sendSuccess(
             context.getSource(),
@@ -396,12 +375,6 @@ public final class ArcadiaPatchCommands {
     private static int setItemDrainEnabled(CommandContext<CommandSourceStack> context, boolean enabled) {
         PatchRuntime.setItemDrainPatchEnabled(enabled);
         sendSuccess(context.getSource(), "Set Item Drain lookup reuse enabled=" + enabled);
-        return 1;
-    }
-
-    private static int setDispatchEnabled(CommandContext<CommandSourceStack> context, boolean enabled) {
-        PatchRuntime.setBehaviourDispatchPatchEnabled(enabled);
-        sendSuccess(context.getSource(), "Set behaviour dispatch enabled=" + enabled);
         return 1;
     }
 

@@ -40,7 +40,6 @@ without any client-side installation.
 | Hose Pulley check replay | The walk of a bottomless body in which no fluid moved since the last check |
 | Mechanical Crafter signal cache | The six-neighbour redstone scan of every crafter on every tick |
 | Redstone Link notifications | Neighbour updates of links whose signal did not change |
-| Behaviour dispatch | The `Consumer` indirection when a block entity ticks its behaviours |
 
 ### Stability
 
@@ -84,8 +83,8 @@ loaded, the next check waits its usual number of ticks and ends as Create's woul
 /arcadiapatchcreate throttle mode <mode>     off | static <interval> | adaptive
 ```
 
-Modules: `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `dispatch`, `crafter`,
-`redstoneLink`, `createDrops`.
+Modules: `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `crafter`, `redstoneLink`,
+`createDrops`.
 
 State is persisted to `config/arcadia-patch-create.properties` and reapplied on startup.
 
@@ -172,7 +171,6 @@ sur un serveur dédié, sans rien installer sur le client.
 | Rejeu des contrôles de Hose Pulley | Le parcours d'un corps sans fond où aucun fluide n'a bougé depuis le dernier contrôle |
 | Signal des Mechanical Crafter | La lecture de redstone des six voisins de chaque crafter à chaque tick |
 | Notifications des Redstone Link | Les mises à jour de voisins des liens dont le signal n'a pas changé |
-| Dispatch des behaviours | L'indirection par `Consumer` quand une block entity tick ses behaviours |
 
 ### Stabilité
 
@@ -217,8 +215,8 @@ attend son nombre de ticks habituel et se termine comme celui de Create, sans pa
 /arcadiapatchcreate throttle mode <mode>     off | static <intervalle> | adaptive
 ```
 
-Modules : `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `dispatch`, `crafter`,
-`redstoneLink`, `createDrops`.
+Modules : `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `crafter`, `redstoneLink`,
+`createDrops`.
 
 L'état est enregistré dans `config/arcadia-patch-create.properties` et réappliqué au démarrage.
 
