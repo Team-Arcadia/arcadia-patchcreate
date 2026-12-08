@@ -8,12 +8,13 @@ repositories {
 }
 
 dependencies {
-    // Development runtime only; none of these artifacts are bundled into the Arcadia patch JAR.
-    runtimeOnly("com.simibubi.create:create-${minecraft_version}:${create_version}-281:slim") {
+    // None of these artifacts are bundled into the Arcadia patch JAR. Create and Ponder (which
+    // carries Catnip) are also compiled against, for the patches that need Create's own types.
+    implementation("com.simibubi.create:create-${minecraft_version}:${create_version}-281:slim") {
         transitive = false
     }
     runtimeOnly('com.tterrag.registrate:Registrate:MC1.21-1.3.0+67')
-    runtimeOnly("net.createmod.ponder:ponder-neoforge:1.0.82+mc${minecraft_version}")
+    implementation("net.createmod.ponder:ponder-neoforge:1.0.82+mc${minecraft_version}")
     runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:1.0.6")
     runtimeOnly("dev.engine-room.vanillin:vanillin-neoforge-${minecraft_version}:1.1.3-41")
 }
