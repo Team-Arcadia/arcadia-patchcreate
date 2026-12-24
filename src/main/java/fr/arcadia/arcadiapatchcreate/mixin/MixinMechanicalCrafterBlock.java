@@ -34,9 +34,10 @@ public abstract class MixinMechanicalCrafterBlock {
         boolean movedByPiston,
         CallbackInfo ci
     ) {
-        if (!PatchRuntime.isCrafterSignalPatchEnabled() || level == null || level.isClientSide) {
+        if (level == null || level.isClientSide) {
             return;
         }
+        // Done even while the module is off, so a value cached earlier is never reused once it is back on.
         // getBlockEntity is only paid on an actual neighbour update, never per tick.
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (blockEntity instanceof CrafterSignalBridge bridge) {

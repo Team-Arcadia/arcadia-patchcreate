@@ -1,5 +1,6 @@
 package fr.arcadia.arcadiapatchcreate.diagnostic;
 
+import fr.arcadia.arcadiapatchcreate.runtime.Text;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +39,7 @@ public final class CreateBlockInspector {
 
     /** Adds whatever context can be read generically. Silent when nothing is available. */
     public static void describe(ServerPlayer player, BlockEntity blockEntity) {
+        boolean french = Text.prefersFrench(player);
         resolve();
         Class<?> kinetic = kineticClass;
         if (kinetic == null || !kinetic.isInstance(blockEntity)) {
@@ -48,13 +50,15 @@ public final class CreateBlockInspector {
             boolean overStressed = (boolean) kinetic.getMethod("isOverStressed").invoke(blockEntity);
             String state;
             if (overStressed) {
-                state = "EN SURCHARGE — le réseau ne fournit pas assez de force";
+                state = french
+                    ? "EN SURCHARGE — le réseau ne fournit pas assez de force"
+                    : "OVERSTRESSED — the network does not provide enough force";
             } else if (speed == 0.0F) {
-                state = "à l'arrêt — aucune rotation";
+                state = french ? "à l'arrêt — aucune rotation" : "stopped — no rotation";
             } else {
                 state = String.format(java.util.Locale.ROOT, "%.0f RPM", Math.abs(speed));
             }
-            field(player, "Cinétique", state);
+            field(player, french ? "Cinétique" : "Kinetics", state);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             // Create changed shape: stay silent rather than report something wrong.
         }

@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.TickingBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
  * Times one block entity, and every loaded block of the same type, over a short window.
@@ -31,12 +32,12 @@ public final class DiagnosticProbe {
 
     private static Level level;
     private static BlockPos pos;
-    private static String typeName;
+    private static BlockEntityType<?> type;
 
     private static long targetNanos;
     private static int targetSamples;
 
-    private static final Map<Object, long[]> PEERS = new IdentityHashMap<>();
+    private static final Map<BlockEntity, long[]> PEERS = new IdentityHashMap<>();
 
     private static long enteredAt;
     private static int depth;
@@ -50,10 +51,10 @@ public final class DiagnosticProbe {
         return active;
     }
 
-    public static synchronized void start(Level targetLevel, BlockPos targetPos, String targetTypeName) {
+    public static synchronized void start(Level targetLevel, BlockPos targetPos, BlockEntityType<?> targetType) {
         level = targetLevel;
         pos = targetPos.immutable();
-        typeName = targetTypeName;
+        type = targetType;
         targetNanos = 0L;
         targetSamples = 0;
         PEERS.clear();
@@ -66,30 +67,26 @@ public final class DiagnosticProbe {
         active = false;
         level = null;
         pos = null;
-        typeName = null;
+        type = null;
+        // The keys are live block entities: keeping them would pin their level in memory.
+        PEERS.clear();
         depth = 0;
         measuring = null;
     }
 
-    public static void enter(TickingBlockEntity ticking) {
-        if (!active || depth != 0 || ticking == null || ticking.isRemoved()) {
+    public static void enter(BlockEntity ticking) {
+        if (!active || depth != 0 || ticking.getType() != type) {
             return;
         }
-        boolean isTarget = pos.equals(ticking.getPos());
-        if (!isTarget) {
-            if (!java.util.Objects.equals(ticking.getType(), typeName)) {
-                return;
-            }
-            if (PEERS.size() >= MAX_PEERS && !PEERS.containsKey(ticking)) {
-                return;
-            }
+        if (!isTarget(ticking) && PEERS.size() >= MAX_PEERS && !PEERS.containsKey(ticking)) {
+            return;
         }
         depth = 1;
         measuring = ticking;
         enteredAt = System.nanoTime();
     }
 
-    public static void exit(TickingBlockEntity ticking) {
+    public static void exit(BlockEntity ticking) {
         if (!active || depth != 1 || ticking != measuring) {
             return;
         }
@@ -97,7 +94,7 @@ public final class DiagnosticProbe {
         depth = 0;
         measuring = null;
 
-        if (pos.equals(ticking.getPos())) {
+        if (isTarget(ticking)) {
             targetNanos += elapsed;
             targetSamples++;
             return;
@@ -105,6 +102,11 @@ public final class DiagnosticProbe {
         long[] slot = PEERS.computeIfAbsent(ticking, key -> new long[2]);
         slot[0] += elapsed;
         slot[1]++;
+    }
+
+    /** The same coordinates exist in every dimension, so the level is part of the identity. */
+    private static boolean isTarget(BlockEntity ticking) {
+        return ticking.getLevel() == level && pos.equals(ticking.getBlockPos());
     }
 
     public static int samples() {

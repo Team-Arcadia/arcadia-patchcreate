@@ -30,7 +30,7 @@ public abstract class MixinPipeConnectionBridge implements PipeConnectionBridge 
 
     @Override
     public boolean arcadiaPatchCreate$isStandardIdleConnection() {
-        return ((Object) this).getClass() == PipeConnection.class && !hasPressure() && !hasFlow();
+        return (Object) getClass() == PipeConnection.class && !hasPressure() && !hasFlow();
     }
 
     @Override

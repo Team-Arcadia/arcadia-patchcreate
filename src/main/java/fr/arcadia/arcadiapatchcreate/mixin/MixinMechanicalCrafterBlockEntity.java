@@ -3,6 +3,7 @@ package fr.arcadia.arcadiapatchcreate.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import fr.arcadia.arcadiapatchcreate.bridge.CrafterSignalBridge;
+import fr.arcadia.arcadiapatchcreate.runtime.PatchModule;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -62,7 +63,7 @@ public abstract class MixinMechanicalCrafterBlockEntity implements CrafterSignal
         BlockPos pos,
         Operation<Boolean> original
     ) {
-        if (!PatchRuntime.isCrafterSignalPatchEnabled() || level == null || level.isClientSide) {
+        if (!PatchModule.CRAFTER.isEffective() || level == null || level.isClientSide) {
             return original.call(level, pos);
         }
 

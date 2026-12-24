@@ -16,6 +16,7 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
@@ -35,6 +36,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
     private static final String GENERIC_ITEM_EMPTYING =
         "com.simibubi.create.content.fluids.transfer.GenericItemEmptying";
     private static final String ITEM_DRAIN = "com.simibubi.create.content.fluids.drain.ItemDrainBlockEntity";
+    private static final String FILLING_BY_SPOUT = "com.simibubi.create.content.fluids.spout.FillingBySpout";
+    private static final String FILLING_RECIPE = "com.simibubi.create.content.fluids.transfer.FillingRecipe";
     private static final String HEAT_CONTEXT = "com.xiaohunao.create_heat_js.common.HeatRecipeContext";
     private static final String CRAFTER_BLOCK =
         "com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlock";
@@ -53,6 +56,14 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
     private static final String FLUID_FILLING =
         "com.simibubi.create.content.fluids.transfer.FluidFillingBehaviour";
 
+    private static final String FLUID_HANDLER_SOURCE =
+        "com.simibubi.create.content.fluids.FlowSource$FluidHandler";
+    private static final String FLUID_NETWORK = "com.simibubi.create.content.fluids.FluidNetwork";
+    private static final String FACTORY_PANEL =
+        "com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour";
+    private static final String FACTORY_PANEL_BLOCK_ENTITY =
+        "com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity";
+
     // Fingerprint the exact implementations whose remaining bytecode is skipped or
     // whose result is reused. A future upstream build may keep every signature while
     // moving an anchor or adding a side effect; in that case the patch must fail open.
@@ -68,6 +79,10 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "33818906eeac300f28c370a0861b403db41737d3252463c6104e813c11608a72";
     private static final String ITEM_DRAIN_6_0_10_SHA256 =
         "6792918ca2e21f5149abfb69fa18e342c5f65a7d31c98f26bb7356746a3a77ae";
+    private static final String FILLING_BY_SPOUT_6_0_10_SHA256 =
+        "a9d86fb2f439535fa5e8efc39b820a855ca2db0f6c9e2aa92691f0813745d221";
+    private static final String FILLING_RECIPE_6_0_10_SHA256 =
+        "aa5865ca3ea62f9c1bb69deb1007b4353cef9b87fefe9ef6291008aa2b13924e";
     private static final String HEAT_CONTEXT_0_0_6_SHA256 =
         "dc6c6212c5add4cc930ce140c51a4089649ab03e13e3a10f70ff7cca6365a891";
     private static final String CRAFTER_BLOCK_6_0_10_SHA256 =
@@ -87,6 +102,15 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
     private static final String FLUID_FILLING_6_0_10_SHA256 =
         "e9bdb997632ff62e4f2d7fd6f18b7d409a1603b9066a272f30bf61dc44195b47";
 
+    private static final String FLUID_HANDLER_SOURCE_6_0_10_SHA256 =
+        "c464f51ba8bf5bea535078ad6f16b0d0ca6ef6e4406d64166adfccc4afdb249c";
+    private static final String FLUID_NETWORK_6_0_10_SHA256 =
+        "d6ba824383cbf396bb12866f92f023b964e37d86e215eec992f55fde56ef49d0";
+    private static final String FACTORY_PANEL_6_0_10_SHA256 =
+        "3bb7e0f86f47b6249b2cbd4e52b87000c79dd45d7d864ebc192bba7bffd84b19";
+    private static final String FACTORY_PANEL_BLOCK_ENTITY_6_0_10_SHA256 =
+        "da65871e2d9a29856beb9229d9897cee5a3b19d0181b4caf1ec0eb867ba3ffb3";
+
     private static final Member GET_WORLD = new Member("getWorld", "()Lnet/minecraft/world/level/Level;");
     private static final Member GET_POS = new Member("getPos", "()Lnet/minecraft/core/BlockPos;");
     private static final Member TICK = new Member("tick", "()V");
@@ -98,6 +122,10 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
     private static final Member CONTINUE_PROCESSING = new Member("continueProcessing", "()Z");
     private static final Member CAN_ITEM_BE_EMPTIED = new Member(
         "canItemBeEmptied",
+        "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Z"
+    );
+    private static final Member CAN_ITEM_BE_FILLED = new Member(
+        "canItemBeFilled",
         "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Z"
     );
     private static final Member EMPTY_ITEM = new Member(
@@ -149,6 +177,7 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
+        Mixins.registerErrorHandlerClass(MixinStatus.class.getName());
     }
 
     @Override
@@ -158,20 +187,30 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        String simpleName = mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1);
-        return switch (simpleName) {
+        boolean accepted = isCompatible(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1));
+        if (accepted) {
+            MixinStatus.recordExpected(mixinClassName, targetClassName);
+        }
+        return accepted;
+    }
+
+    private static boolean isCompatible(String mixin) {
+        return switch (mixin) {
             case "MixinBeltInventory" -> isBeltTargetCompatible();
             case "MixinBlockEntityBehaviourBridge", "MixinFluidTransportBehaviourBridge",
                 "MixinPipeConnectionBridge", "MixinFluidTransportBehaviour" -> isFluidTargetCompatible();
             case "MixinGenericItemEmptying", "MixinItemDrainBlockEntity" -> isItemDrainTargetCompatible();
+            case "MixinFillingBySpout" -> isSpoutTargetCompatible();
             case "MixinHeatRecipeContext", "MixinRecipeManager" -> isHeatJsTargetCompatible();
+            case "MixinFluidManipulationBehaviour", "MixinFluidDrainingBehaviour",
+                "MixinFluidFillingBehaviour", "MixinLevelChunkSection" -> isHosePulleyTargetCompatible();
             case "MixinCreateBlockCapabilityCacheProvider" -> isCapabilityGuardTargetCompatible();
+            case "MixinFluidHandlerSource", "MixinFluidNetwork" -> isCapabilityRecoveryTargetCompatible();
+            case "MixinFactoryPanelBehaviour" -> isFactoryGaugeTargetCompatible();
             case "MixinRedstoneLinkBlock", "MixinRedstoneLinkBlockEntityBridge" ->
                 isRedstoneLinkTargetCompatible();
             case "MixinMechanicalCrafterBlock", "MixinMechanicalCrafterBlockEntity" ->
                 isCrafterSignalTargetCompatible();
-            case "MixinFluidManipulationBehaviour", "MixinFluidDrainingBehaviour",
-                "MixinFluidFillingBehaviour", "MixinLevelChunkSection" -> isHosePulleyTargetCompatible();
             default -> true;
         };
     }
@@ -207,11 +246,46 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
             && drain.hasInvocation(CONTINUE_PROCESSING, CAN_EMPTY_INVOCATION);
     }
 
+    /**
+     * The index is only equivalent while the lookup result is used as a yes or no, and while a
+     * filling recipe matches on its first ingredient alone. Both classes are fingerprinted.
+     */
+    public static boolean isSpoutTargetCompatible() {
+        ClassShape spout = shape(FILLING_BY_SPOUT);
+        return spout.hasFingerprint(FILLING_BY_SPOUT_6_0_10_SHA256)
+            && shape(FILLING_RECIPE).hasFingerprint(FILLING_RECIPE_6_0_10_SHA256)
+            && spout.hasInvocation(CAN_ITEM_BE_FILLED, FIND_RECIPE);
+    }
+
     public static boolean isHeatJsTargetCompatible() {
         ClassShape heat = shape(HEAT_CONTEXT);
         return heat.hasFingerprint(HEAT_CONTEXT_0_0_6_SHA256)
             && heat.hasMethod(HEAT_OF)
             && heat.hasMethod(HEAT_CONSTRUCTOR);
+    }
+
+    /**
+     * The search is replaced as a whole and its checks are replayed from what they last read, so
+     * the three classes are fingerprinted, along with the calls the replay stands in for.
+     */
+    public static boolean isHosePulleyTargetCompatible() {
+        ClassShape manipulation = shape(FLUID_MANIPULATION);
+        ClassShape draining = shape(FLUID_DRAINING);
+        ClassShape filling = shape(FLUID_FILLING);
+        return manipulation.hasFingerprint(FLUID_MANIPULATION_6_0_10_SHA256)
+            && draining.hasFingerprint(FLUID_DRAINING_6_0_10_SHA256)
+            && filling.hasFingerprint(FLUID_FILLING_6_0_10_SHA256)
+            && manipulation.hasMethod(FLUID_SEARCH)
+            && draining.hasField(new Member("validationFrontier", "Ljava/util/List;"))
+            && draining.hasMethod(new Member("revalidate", "(Lnet/minecraft/core/BlockPos;)V"))
+            && draining.hasMethod(SOFT_RESET)
+            && draining.hasInvocation(DRAIN_VALIDATION, new Invocation(
+                FLUID_DRAINING, FLUID_SEARCH.name(), FLUID_SEARCH.descriptor()))
+            && filling.hasField(new Member("infinityCheckFrontier", "Ljava/util/List;"))
+            && filling.hasInvocation(FILL_VALIDATION, new Invocation(
+                FLUID_FILLING, FLUID_SEARCH.name(), FLUID_SEARCH.descriptor()))
+            && filling.hasInvocation(TRY_DEPOSIT, new Invocation(
+                FLUID_FILLING, SOFT_RESET.name(), SOFT_RESET.descriptor()));
     }
 
     /**
@@ -251,35 +325,28 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V"));
     }
 
-    /**
-     * The search is replaced as a whole and its checks are replayed from what they last read, so
-     * the three classes are fingerprinted, along with the calls the replay stands in for.
-     */
-    public static boolean isHosePulleyTargetCompatible() {
-        ClassShape manipulation = shape(FLUID_MANIPULATION);
-        ClassShape draining = shape(FLUID_DRAINING);
-        ClassShape filling = shape(FLUID_FILLING);
-        return manipulation.hasFingerprint(FLUID_MANIPULATION_6_0_10_SHA256)
-            && draining.hasFingerprint(FLUID_DRAINING_6_0_10_SHA256)
-            && filling.hasFingerprint(FLUID_FILLING_6_0_10_SHA256)
-            && manipulation.hasMethod(FLUID_SEARCH)
-            && draining.hasField(new Member("validationFrontier", "Ljava/util/List;"))
-            && draining.hasMethod(new Member("revalidate", "(Lnet/minecraft/core/BlockPos;)V"))
-            && draining.hasMethod(SOFT_RESET)
-            && draining.hasInvocation(DRAIN_VALIDATION, new Invocation(
-                FLUID_DRAINING, FLUID_SEARCH.name(), FLUID_SEARCH.descriptor()))
-            && filling.hasField(new Member("infinityCheckFrontier", "Ljava/util/List;"))
-            && filling.hasInvocation(FILL_VALIDATION, new Invocation(
-                FLUID_FILLING, FLUID_SEARCH.name(), FLUID_SEARCH.descriptor()))
-            && filling.hasInvocation(TRY_DEPOSIT, new Invocation(
-                FLUID_FILLING, SOFT_RESET.name(), SOFT_RESET.descriptor()));
-    }
-
     /** Crash guard: only needs the method to exist, and the exact class it wraps. */
     public static boolean isCapabilityGuardTargetCompatible() {
         ClassShape provider = shape(CAPABILITY_PROVIDER);
         return provider.hasFingerprint(CAPABILITY_PROVIDER_6_0_10_SHA256)
             && provider.hasMethod(new Member("getCapability", "()Ljava/lang/Object;"));
+    }
+
+    /** Rebuilding a stale source is separate, so the crash guard survives a change in these classes. */
+    private static boolean isCapabilityRecoveryTargetCompatible() {
+        return isCapabilityGuardTargetCompatible()
+            && shape(FLUID_HANDLER_SOURCE).hasFingerprint(FLUID_HANDLER_SOURCE_6_0_10_SHA256)
+            && shape(FLUID_NETWORK).hasFingerprint(FLUID_NETWORK_6_0_10_SHA256);
+    }
+
+    public static boolean isFactoryGaugeTargetCompatible() {
+        return shape(FACTORY_PANEL).hasFingerprint(FACTORY_PANEL_6_0_10_SHA256)
+            && shape(FACTORY_PANEL_BLOCK_ENTITY).hasFingerprint(FACTORY_PANEL_BLOCK_ENTITY_6_0_10_SHA256);
+    }
+
+    /** Tells an addon that is not installed from one whose version is unknown. */
+    public static boolean isPresent(String className) {
+        return shape(className).present();
     }
 
     private static boolean blockEntityBehaviourCompatible() {
@@ -376,6 +443,7 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        MixinStatus.recordApplied(mixinClassName);
     }
 
     private record Member(String name, String descriptor) {

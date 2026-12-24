@@ -12,8 +12,8 @@ import java.util.UUID;
  * on this server. Querying LuckPerms with a plain string node is what its own groups actually store.
  *
  * <p>Everything is reflective so the mod still starts, and still works for operators, when LuckPerms
- * is absent. The whole chain is resolved once and cached; a failure disables this path for the
- * session rather than retrying on every check.
+ * is absent. The whole chain is resolved once and cached; a failing call pauses this path for a
+ * minute, so a passing error does not lock moderators out until the next restart.
  *
  * <p>Side benefit: every check makes LuckPerms see the node, so it starts offering it in the
  * suggestions of {@code /lp ... permission set} once the tool has been used at least once.
@@ -22,6 +22,10 @@ public final class LuckPermsLookup {
 
     private static volatile boolean resolved;
     private static volatile boolean available;
+
+    private static final long RETRY_NANOS = 60L * 1_000_000_000L;
+    private static volatile boolean paused;
+    private static volatile long pausedAt;
 
     private static Method getApi;
     private static Method getUserManager;
@@ -64,7 +68,7 @@ public final class LuckPermsLookup {
                 DiagnosticPermissions.NODE
             );
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            available = false;
+            pause();
             ArcadiaPatchCreate.LOGGER.warn(
                 "[ArcadiaPatchCreate] LuckPerms is present but did not answer. "
                     + "The diagnostic tool falls back to operator level.",
@@ -80,7 +84,7 @@ public final class LuckPermsLookup {
      */
     public static Boolean check(UUID playerId, String node) {
         resolve();
-        if (!available || playerId == null) {
+        if (!available || playerId == null || isPaused()) {
             return null;
         }
         try {
@@ -111,13 +115,25 @@ public final class LuckPermsLookup {
             }
             return (boolean) asBoolean.invoke(tristate);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
-            available = false;
+            pause();
             ArcadiaPatchCreate.LOGGER.warn(
-                "[ArcadiaPatchCreate] LuckPerms lookup failed, falling back to operator level.",
+                "[ArcadiaPatchCreate] LuckPerms lookup failed, using operator level for one minute.",
                 exception
             );
             return null;
         }
+    }
+
+    private static void pause() {
+        pausedAt = System.nanoTime();
+        paused = true;
+    }
+
+    private static boolean isPaused() {
+        if (paused && System.nanoTime() - pausedAt >= RETRY_NANOS) {
+            paused = false;
+        }
+        return paused;
     }
 
     private static void resolve() {

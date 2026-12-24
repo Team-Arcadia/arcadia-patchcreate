@@ -1,8 +1,10 @@
 package fr.arcadia.arcadiapatchcreate.mixin;
 
 import fr.arcadia.arcadiapatchcreate.diagnostic.DiagnosticProbe;
-import net.minecraft.world.level.block.entity.TickingBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,17 +22,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity")
 public abstract class MixinBlockEntityTickerProbe {
 
+    @Shadow
+    @Final
+    private BlockEntity blockEntity;
+
     @Inject(method = "tick", at = @At("HEAD"), require = 0)
     private void arcadiaPatchCreate$probeStart(CallbackInfo ci) {
-        if (DiagnosticProbe.isActive() && (Object) this instanceof TickingBlockEntity ticking) {
-            DiagnosticProbe.enter(ticking);
+        if (DiagnosticProbe.isActive()) {
+            DiagnosticProbe.enter(blockEntity);
         }
     }
 
     @Inject(method = "tick", at = @At("RETURN"), require = 0)
     private void arcadiaPatchCreate$probeEnd(CallbackInfo ci) {
-        if (DiagnosticProbe.isActive() && (Object) this instanceof TickingBlockEntity ticking) {
-            DiagnosticProbe.exit(ticking);
+        if (DiagnosticProbe.isActive()) {
+            DiagnosticProbe.exit(blockEntity);
         }
     }
 }

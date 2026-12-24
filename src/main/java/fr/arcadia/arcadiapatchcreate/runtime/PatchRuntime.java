@@ -1,25 +1,14 @@
 package fr.arcadia.arcadiapatchcreate.runtime;
 
 import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
-import fr.arcadia.arcadiapatchcreate.bootstrap.ArcadiaMixinPlugin;
-import java.lang.reflect.Method;
+import fr.arcadia.arcadiapatchcreate.bootstrap.MixinStatus;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.server.MinecraftServer;
 
+/** Global switches, throttle and counters. Per-module state lives in {@link PatchModule}. */
 public final class PatchRuntime {
-
-    private static final boolean BELT_PATCH_AVAILABLE = ArcadiaMixinPlugin.isBeltTargetCompatible();
-    private static final boolean FLUID_PATCH_AVAILABLE = ArcadiaMixinPlugin.isFluidTargetCompatible();
-    private static final boolean HEAT_JS_PATCH_AVAILABLE = ArcadiaMixinPlugin.isHeatJsTargetCompatible();
-    private static final boolean ITEM_DRAIN_PATCH_AVAILABLE = ArcadiaMixinPlugin.isItemDrainTargetCompatible();
-    private static final boolean CAPABILITY_GUARD_AVAILABLE =
-        ArcadiaMixinPlugin.isCapabilityGuardTargetCompatible();
-    private static final boolean REDSTONE_LINK_AVAILABLE =
-        ArcadiaMixinPlugin.isRedstoneLinkTargetCompatible();
-    private static final boolean CRAFTER_SIGNAL_AVAILABLE =
-        ArcadiaMixinPlugin.isCrafterSignalTargetCompatible();
-    private static final boolean HOSE_PULLEY_AVAILABLE = ArcadiaMixinPlugin.isHosePulleyTargetCompatible();
 
     public enum ThrottleMode {
         OFF,
@@ -27,72 +16,57 @@ public final class PatchRuntime {
         ADAPTIVE
     }
 
-    // --- State flags ---
-    private static volatile boolean masterPatchEnabled = true;
-    private static volatile boolean beltPatchEnabled = true;
-    private static volatile boolean fluidPatchEnabled = true;
-    private static volatile boolean factoryGaugeEnabled = true;
-    private static volatile boolean heatJsPatchEnabled = true;
-    private static volatile boolean itemDrainPatchEnabled = true;
-    private static volatile boolean crafterSignalEnabled = true;
-    private static volatile boolean redstoneLinkEnabled = true;
-    private static volatile boolean capabilityGuardEnabled = true;
-    private static volatile boolean hosePulleyEnabled = true;
-    private static volatile boolean createPhysicalItemsFastDespawnEnabled = false;
+    /** A forgotten simulation would keep slowing gauges down, so it ends by itself. */
+    private static final long SIMULATION_NANOS = 10L * 60L * 1_000_000_000L;
 
-    // --- Throttle configuration ---
+    private static volatile boolean masterPatchEnabled = true;
+
     private static volatile ThrottleMode globalThrottleMode = ThrottleMode.OFF;
     private static volatile int globalStaticInterval = 2;
-    private static volatile Double simulatedMspt = null;
     private static volatile int createPhysicalItemsDespawnTicks = 1_200;
 
-    // --- MSPT reflection ---
-    // The compile classpath exposes Yarn names, but the deployed server is remapped to
-    // official Mojang names, so a single hardcoded name never resolves in production.
-    // Probe every known accessor and remember the unit divisor of the one that answered.
-    private static final MsptAccessor[] MSPT_ACCESSORS = {
-        new MsptAccessor("getAverageTickTimeNanos", 1_000_000.0D), // Mojang, nanoseconds
-        new MsptAccessor("getAverageNanosPerTick", 1_000_000.0D),  // Yarn, nanoseconds
-        new MsptAccessor("getCurrentSmoothedTickTime", 1.0D),      // Mojang, milliseconds
-        new MsptAccessor("getAverageTickTime", 1.0D)               // Yarn, milliseconds
-    };
+    private record Simulation(double mspt, long startedAt) {
+    }
 
-    private static volatile Method averageTickTimeMethod;
-    private static volatile double averageTickTimeDivisor = 1.0D;
-    private static volatile boolean averageTickTimeResolved;
-    private static volatile boolean averageTickTimeFailureLogged;
+    private static volatile Simulation simulation;
 
-    // --- Counters ---
-    // The first group is bumped by every block entity on every tick. The server thread is its only
-    // writer, so plain fields do: a reader on another thread may see a slightly stale statistic.
+    // The interval is asked once per gauge per tick but can only change between ticks.
+    private static int intervalTick = Integer.MIN_VALUE;
+    private static int intervalValue = 1;
+
+    // Statistics only. They are written by the server thread and read for display, so plain
+    // fields are enough: an atomic increment per machine per tick would cost more than it is worth.
     private static long beltSkips;
     private static long fluidSkips;
+    private static long fluidInspectionFailures;
+    private static long fluidMapCompactions;
     private static long factoryGaugeSkips;
-    private static long redstoneLinkSkips;
-    private static long crafterSignalReuses;
-    private static long crafterSignalReads;
+    private static long factoryGaugeForcedRuns;
+    private static long heatJsCacheHits;
+    private static long heatJsCacheMisses;
+    private static long heatJsCacheInvalidations;
+    private static long heatJsFailures;
+    private static long itemDrainCaptures;
+    private static long itemDrainReuses;
+    private static long itemDrainFallbacks;
+    private static long spoutLookups;
+    private static long spoutIndexBuilds;
+    private static long spoutFallbacks;
     private static long hosePulleySearches;
     private static long hosePulleyReplayedValidations;
-
-    private static final AtomicLong fluidInspectionFailures = new AtomicLong();
-    private static final AtomicLong factoryGaugeForcedRuns = new AtomicLong();
-    private static final AtomicLong heatJsCacheHits = new AtomicLong();
-    private static final AtomicLong heatJsCacheMisses = new AtomicLong();
-    private static final AtomicLong heatJsCacheInvalidations = new AtomicLong();
-    private static final AtomicLong heatJsFailures = new AtomicLong();
-    private static final AtomicLong itemDrainCaptures = new AtomicLong();
-    private static final AtomicLong itemDrainReuses = new AtomicLong();
-    private static final AtomicLong itemDrainFallbacks = new AtomicLong();
-    private static final AtomicLong fluidMapCompactions = new AtomicLong();
-    private static final AtomicLong capabilityGuardCatches = new AtomicLong();
-    private static final AtomicLong redstoneLinkNotifications = new AtomicLong();
-    private static final AtomicLong crafterSignalInvalidations = new AtomicLong();
-    private static final AtomicLong createPhysicalItemMarks = new AtomicLong();
+    private static long capabilityGuardCatches;
+    private static long capabilityGuardRecoveries;
+    private static long redstoneLinkSkips;
+    private static long redstoneLinkNotifications;
+    private static long crafterSignalReuses;
+    private static long crafterSignalReads;
+    private static long crafterSignalInvalidations;
+    private static long createPhysicalItemMarks;
 
     private PatchRuntime() {
     }
 
-    // --- Master ---
+    // --- Switches ---
 
     public static boolean isMasterPatchEnabled() {
         return masterPatchEnabled;
@@ -100,27 +74,173 @@ public final class PatchRuntime {
 
     public static void setMasterPatchEnabled(boolean enabled) {
         masterPatchEnabled = enabled;
+        settingsChanged();
+    }
+
+    public static void setModuleEnabled(PatchModule module, boolean enabled) {
+        module.setConfigured(enabled);
+        settingsChanged();
+    }
+
+    private static void settingsChanged() {
+        refreshEffective();
         PatchConfigStore.saveFromRuntime();
     }
 
-    // --- Belt ---
-
-    public static boolean isBeltPatchEnabled() {
-        return masterPatchEnabled && beltPatchEnabled && BELT_PATCH_AVAILABLE;
+    private static void refreshEffective() {
+        for (PatchModule module : PatchModule.values()) {
+            module.refreshEffective(masterPatchEnabled);
+        }
+        intervalTick = Integer.MIN_VALUE;
     }
 
-    public static boolean isBeltPatchAvailable() {
-        return BELT_PATCH_AVAILABLE;
+    /**
+     * Checks that every compatible patch was really accepted by Mixin.
+     *
+     * @return the names of the missing patches, empty when everything is in place
+     */
+    public static Set<String> verifyPatches() {
+        Set<String> missing = MixinStatus.loadTargetsAndFindMissing();
+        for (PatchModule module : PatchModule.values()) {
+            module.markVerified();
+        }
+        refreshEffective();
+        if (missing.isEmpty()) {
+            ArcadiaPatchCreate.LOGGER.info(
+                "[ArcadiaPatchCreate] All {} compatible patches are applied.", MixinStatus.expectedCount());
+        } else {
+            ArcadiaPatchCreate.LOGGER.error(
+                "[ArcadiaPatchCreate] Rejected by Mixin and NOT running, Create's original logic is used instead: {}",
+                missing
+            );
+        }
+        return missing;
     }
 
-    public static boolean isBeltPatchConfiguredEnabled() {
-        return beltPatchEnabled;
+    // --- Create Drops delay ---
+
+    public static int getCreatePhysicalItemsDespawnTicks() {
+        return createPhysicalItemsDespawnTicks;
     }
 
-    public static void setBeltPatchEnabled(boolean enabled) {
-        beltPatchEnabled = enabled;
+    public static void setCreatePhysicalItemsDespawnTicks(int ticks) {
+        createPhysicalItemsDespawnTicks = clampDespawnTicks(ticks);
         PatchConfigStore.saveFromRuntime();
     }
+
+    // --- Global throttle ---
+
+    public static ThrottleMode getGlobalThrottleMode() {
+        return globalThrottleMode;
+    }
+
+    public static int getGlobalStaticInterval() {
+        return globalStaticInterval;
+    }
+
+    public static void setGlobalThrottleMode(ThrottleMode mode) {
+        globalThrottleMode = mode;
+        settingsChanged();
+    }
+
+    public static void setGlobalStaticThrottle(int interval) {
+        globalStaticInterval = clampInterval(interval);
+        globalThrottleMode = ThrottleMode.STATIC;
+        settingsChanged();
+    }
+
+    public static int resolveGlobalInterval(MinecraftServer server) {
+        if (!masterPatchEnabled || globalThrottleMode == ThrottleMode.OFF || server == null) {
+            return 1;
+        }
+        int tick = server.getTickCount();
+        if (tick != intervalTick) {
+            intervalValue = computeInterval(server);
+            intervalTick = tick;
+        }
+        return intervalValue;
+    }
+
+    private static int computeInterval(MinecraftServer server) {
+        if (globalThrottleMode == ThrottleMode.STATIC) {
+            return globalStaticInterval;
+        }
+        Double simulated = getSimulatedMspt();
+        double mspt = simulated != null ? simulated : getMeasuredMspt(server);
+        if (mspt >= 55.0D) return 5;
+        if (mspt >= 45.0D) return 3;
+        if (mspt >= 35.0D) return 2;
+        return 1;
+    }
+
+    public static String describeGlobalThrottleMode() {
+        String mode = globalThrottleMode.name().toLowerCase(Locale.ROOT);
+        return globalThrottleMode == ThrottleMode.STATIC ? mode + "(" + globalStaticInterval + ")" : mode;
+    }
+
+    // --- MSPT ---
+
+    /** The real server tick time, never the simulated one. */
+    public static double getMeasuredMspt(MinecraftServer server) {
+        return server == null ? 0.0D : server.getAverageTickTimeNanos() / 1_000_000.0D;
+    }
+
+    /** The simulated value, or null when no simulation is running. */
+    public static Double getSimulatedMspt() {
+        Simulation current = simulation;
+        if (current == null) {
+            return null;
+        }
+        if (System.nanoTime() - current.startedAt() >= SIMULATION_NANOS) {
+            simulation = null;
+            return null;
+        }
+        return current.mspt();
+    }
+
+    public static long getSimulationSecondsLeft() {
+        Simulation current = simulation;
+        return current == null
+            ? 0L
+            : Math.max(0L, (SIMULATION_NANOS - (System.nanoTime() - current.startedAt())) / 1_000_000_000L);
+    }
+
+    public static void setSimulatedMspt(double mspt) {
+        simulation = new Simulation(mspt, System.nanoTime());
+        intervalTick = Integer.MIN_VALUE;
+    }
+
+    public static void clearSimulatedMspt() {
+        simulation = null;
+        intervalTick = Integer.MIN_VALUE;
+    }
+
+    // --- Startup restore ---
+
+    static void applyPersistedState(
+        boolean masterEnabled,
+        Map<PatchModule, Boolean> modules,
+        ThrottleMode throttleMode,
+        int staticInterval,
+        int createDropsTicks
+    ) {
+        masterPatchEnabled = masterEnabled;
+        modules.forEach(PatchModule::setConfigured);
+        globalThrottleMode = throttleMode;
+        globalStaticInterval = clampInterval(staticInterval);
+        createPhysicalItemsDespawnTicks = clampDespawnTicks(createDropsTicks);
+        refreshEffective();
+    }
+
+    private static int clampInterval(int interval) {
+        return Math.max(1, Math.min(5, interval));
+    }
+
+    private static int clampDespawnTicks(int ticks) {
+        return Math.max(100, Math.min(12_000, ticks));
+    }
+
+    // --- Counters ---
 
     public static long incrementBeltSkips() {
         return ++beltSkips;
@@ -128,25 +248,6 @@ public final class PatchRuntime {
 
     public static long getBeltSkips() {
         return beltSkips;
-    }
-
-    // --- Fluid ---
-
-    public static boolean isFluidPatchEnabled() {
-        return masterPatchEnabled && fluidPatchEnabled && FLUID_PATCH_AVAILABLE;
-    }
-
-    public static boolean isFluidPatchAvailable() {
-        return FLUID_PATCH_AVAILABLE;
-    }
-
-    public static boolean isFluidPatchConfiguredEnabled() {
-        return fluidPatchEnabled;
-    }
-
-    public static void setFluidPatchEnabled(boolean enabled) {
-        fluidPatchEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
     }
 
     public static long incrementFluidSkips() {
@@ -158,26 +259,19 @@ public final class PatchRuntime {
     }
 
     public static long incrementFluidInspectionFailures() {
-        return fluidInspectionFailures.incrementAndGet();
+        return ++fluidInspectionFailures;
     }
 
     public static long getFluidInspectionFailures() {
-        return fluidInspectionFailures.get();
+        return fluidInspectionFailures;
     }
 
-    // --- Factory Gauge ---
-
-    public static boolean isFactoryGaugeEnabled() {
-        return masterPatchEnabled && factoryGaugeEnabled;
+    public static long incrementFluidMapCompactions() {
+        return ++fluidMapCompactions;
     }
 
-    public static boolean isFactoryGaugeConfiguredEnabled() {
-        return factoryGaugeEnabled;
-    }
-
-    public static void setFactoryGaugeEnabled(boolean enabled) {
-        factoryGaugeEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
+    public static long getFluidMapCompactions() {
+        return fluidMapCompactions;
     }
 
     public static long incrementFactoryGaugeSkips() {
@@ -189,132 +283,139 @@ public final class PatchRuntime {
     }
 
     public static long incrementFactoryGaugeForcedRuns() {
-        return factoryGaugeForcedRuns.incrementAndGet();
+        return ++factoryGaugeForcedRuns;
     }
 
     public static long getFactoryGaugeForcedRuns() {
-        return factoryGaugeForcedRuns.get();
-    }
-
-    // --- CreateHeatJS recipe context ---
-
-    public static boolean isHeatJsPatchEnabled() {
-        return masterPatchEnabled && heatJsPatchEnabled && HEAT_JS_PATCH_AVAILABLE;
-    }
-
-    public static boolean isHeatJsPatchAvailable() {
-        return HEAT_JS_PATCH_AVAILABLE;
-    }
-
-    public static boolean isHeatJsPatchConfiguredEnabled() {
-        return heatJsPatchEnabled;
-    }
-
-    public static void setHeatJsPatchEnabled(boolean enabled) {
-        heatJsPatchEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
+        return factoryGaugeForcedRuns;
     }
 
     public static long incrementHeatJsCacheHits() {
-        return heatJsCacheHits.incrementAndGet();
+        return ++heatJsCacheHits;
     }
 
     public static long getHeatJsCacheHits() {
-        return heatJsCacheHits.get();
+        return heatJsCacheHits;
     }
 
     public static long incrementHeatJsCacheMisses() {
-        return heatJsCacheMisses.incrementAndGet();
+        return ++heatJsCacheMisses;
     }
 
     public static long getHeatJsCacheMisses() {
-        return heatJsCacheMisses.get();
+        return heatJsCacheMisses;
     }
 
     public static long incrementHeatJsCacheInvalidations() {
-        return heatJsCacheInvalidations.incrementAndGet();
+        return ++heatJsCacheInvalidations;
     }
 
     public static long getHeatJsCacheInvalidations() {
-        return heatJsCacheInvalidations.get();
+        return heatJsCacheInvalidations;
     }
 
     public static long incrementHeatJsFailures() {
-        return heatJsFailures.incrementAndGet();
+        return ++heatJsFailures;
     }
 
     public static long getHeatJsFailures() {
-        return heatJsFailures.get();
-    }
-
-    // --- Item Drain recipe lookup ---
-
-    public static boolean isItemDrainPatchEnabled() {
-        return masterPatchEnabled && itemDrainPatchEnabled && ITEM_DRAIN_PATCH_AVAILABLE;
-    }
-
-    public static boolean isItemDrainPatchAvailable() {
-        return ITEM_DRAIN_PATCH_AVAILABLE;
-    }
-
-    public static boolean isItemDrainPatchConfiguredEnabled() {
-        return itemDrainPatchEnabled;
-    }
-
-    public static void setItemDrainPatchEnabled(boolean enabled) {
-        itemDrainPatchEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
+        return heatJsFailures;
     }
 
     public static long incrementItemDrainCaptures() {
-        return itemDrainCaptures.incrementAndGet();
+        return ++itemDrainCaptures;
     }
 
     public static long getItemDrainCaptures() {
-        return itemDrainCaptures.get();
+        return itemDrainCaptures;
     }
 
     public static long incrementItemDrainReuses() {
-        return itemDrainReuses.incrementAndGet();
+        return ++itemDrainReuses;
     }
 
     public static long getItemDrainReuses() {
-        return itemDrainReuses.get();
+        return itemDrainReuses;
     }
 
     public static long incrementItemDrainFallbacks() {
-        return itemDrainFallbacks.incrementAndGet();
+        return ++itemDrainFallbacks;
     }
 
     public static long getItemDrainFallbacks() {
-        return itemDrainFallbacks.get();
+        return itemDrainFallbacks;
     }
 
-    public static long incrementFluidMapCompactions() {
-        return fluidMapCompactions.incrementAndGet();
+    public static long incrementSpoutLookups() {
+        return ++spoutLookups;
     }
 
-    public static long getFluidMapCompactions() {
-        return fluidMapCompactions.get();
+    public static long getSpoutLookups() {
+        return spoutLookups;
     }
 
-    // --- Mechanical Crafter redstone signal cache ---
-
-    public static boolean isCrafterSignalPatchEnabled() {
-        return masterPatchEnabled && crafterSignalEnabled && CRAFTER_SIGNAL_AVAILABLE;
+    public static long incrementSpoutIndexBuilds() {
+        return ++spoutIndexBuilds;
     }
 
-    public static boolean isCrafterSignalPatchAvailable() {
-        return CRAFTER_SIGNAL_AVAILABLE;
+    public static long getSpoutIndexBuilds() {
+        return spoutIndexBuilds;
     }
 
-    public static boolean isCrafterSignalPatchConfiguredEnabled() {
-        return crafterSignalEnabled;
+    public static long incrementSpoutFallbacks() {
+        return ++spoutFallbacks;
     }
 
-    public static void setCrafterSignalPatchEnabled(boolean enabled) {
-        crafterSignalEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
+    public static long getSpoutFallbacks() {
+        return spoutFallbacks;
+    }
+
+    public static void incrementHosePulleySearches() {
+        hosePulleySearches++;
+    }
+
+    public static long getHosePulleySearches() {
+        return hosePulleySearches;
+    }
+
+    public static void incrementHosePulleyReplayedValidations() {
+        hosePulleyReplayedValidations++;
+    }
+
+    public static long getHosePulleyReplayedValidations() {
+        return hosePulleyReplayedValidations;
+    }
+
+    public static long incrementCapabilityGuardCatches() {
+        return ++capabilityGuardCatches;
+    }
+
+    public static long getCapabilityGuardCatches() {
+        return capabilityGuardCatches;
+    }
+
+    public static long incrementCapabilityGuardRecoveries() {
+        return ++capabilityGuardRecoveries;
+    }
+
+    public static long getCapabilityGuardRecoveries() {
+        return capabilityGuardRecoveries;
+    }
+
+    public static long incrementRedstoneLinkSkips() {
+        return ++redstoneLinkSkips;
+    }
+
+    public static long getRedstoneLinkSkips() {
+        return redstoneLinkSkips;
+    }
+
+    public static long incrementRedstoneLinkNotifications() {
+        return ++redstoneLinkNotifications;
+    }
+
+    public static long getRedstoneLinkNotifications() {
+        return redstoneLinkNotifications;
     }
 
     public static long incrementCrafterSignalReuses() {
@@ -334,304 +435,18 @@ public final class PatchRuntime {
     }
 
     public static long incrementCrafterSignalInvalidations() {
-        return crafterSignalInvalidations.incrementAndGet();
+        return ++crafterSignalInvalidations;
     }
 
     public static long getCrafterSignalInvalidations() {
-        return crafterSignalInvalidations.get();
-    }
-
-    // --- Redstone Link neighbour notification ---
-
-    public static boolean isRedstoneLinkPatchEnabled() {
-        return masterPatchEnabled && redstoneLinkEnabled && REDSTONE_LINK_AVAILABLE;
-    }
-
-    public static boolean isRedstoneLinkPatchAvailable() {
-        return REDSTONE_LINK_AVAILABLE;
-    }
-
-    public static boolean isRedstoneLinkPatchConfiguredEnabled() {
-        return redstoneLinkEnabled;
-    }
-
-    public static void setRedstoneLinkPatchEnabled(boolean enabled) {
-        redstoneLinkEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static long incrementRedstoneLinkSkips() {
-        return ++redstoneLinkSkips;
-    }
-
-    public static long getRedstoneLinkSkips() {
-        return redstoneLinkSkips;
-    }
-
-    public static long incrementRedstoneLinkNotifications() {
-        return redstoneLinkNotifications.incrementAndGet();
-    }
-
-    public static long getRedstoneLinkNotifications() {
-        return redstoneLinkNotifications.get();
-    }
-
-    // --- Hose Pulley fluid search ---
-
-    public static boolean isHosePulleyPatchEnabled() {
-        return masterPatchEnabled && hosePulleyEnabled && HOSE_PULLEY_AVAILABLE;
-    }
-
-    public static boolean isHosePulleyPatchAvailable() {
-        return HOSE_PULLEY_AVAILABLE;
-    }
-
-    public static boolean isHosePulleyPatchConfiguredEnabled() {
-        return hosePulleyEnabled;
-    }
-
-    public static void setHosePulleyPatchEnabled(boolean enabled) {
-        hosePulleyEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static void incrementHosePulleySearches() {
-        hosePulleySearches++;
-    }
-
-    public static long getHosePulleySearches() {
-        return hosePulleySearches;
-    }
-
-    public static void incrementHosePulleyReplayedValidations() {
-        hosePulleyReplayedValidations++;
-    }
-
-    public static long getHosePulleyReplayedValidations() {
-        return hosePulleyReplayedValidations;
-    }
-
-    // --- Capability cache crash guard ---
-
-    public static boolean isCapabilityGuardEnabled() {
-        return masterPatchEnabled && capabilityGuardEnabled && CAPABILITY_GUARD_AVAILABLE;
-    }
-
-    public static boolean isCapabilityGuardAvailable() {
-        return CAPABILITY_GUARD_AVAILABLE;
-    }
-
-    public static boolean isCapabilityGuardConfiguredEnabled() {
-        return capabilityGuardEnabled;
-    }
-
-    public static void setCapabilityGuardEnabled(boolean enabled) {
-        capabilityGuardEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static long incrementCapabilityGuardCatches() {
-        return capabilityGuardCatches.incrementAndGet();
-    }
-
-    public static long getCapabilityGuardCatches() {
-        return capabilityGuardCatches.get();
-    }
-
-    // --- Create Physical Items Fast Despawn ---
-
-    public static boolean isCreatePhysicalItemsFastDespawnEnabled() {
-        return masterPatchEnabled && createPhysicalItemsFastDespawnEnabled;
-    }
-
-    public static boolean isCreatePhysicalItemsFastDespawnConfiguredEnabled() {
-        return createPhysicalItemsFastDespawnEnabled;
-    }
-
-    public static void setCreatePhysicalItemsFastDespawnEnabled(boolean enabled) {
-        createPhysicalItemsFastDespawnEnabled = enabled;
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static int getCreatePhysicalItemsDespawnTicks() {
-        return createPhysicalItemsDespawnTicks;
-    }
-
-    public static void setCreatePhysicalItemsDespawnTicks(int ticks) {
-        createPhysicalItemsDespawnTicks = Math.max(100, Math.min(12_000, ticks));
-        PatchConfigStore.saveFromRuntime();
+        return crafterSignalInvalidations;
     }
 
     public static long incrementCreatePhysicalItemMarks() {
-        return createPhysicalItemMarks.incrementAndGet();
+        return ++createPhysicalItemMarks;
     }
 
     public static long getCreatePhysicalItemMarks() {
-        return createPhysicalItemMarks.get();
-    }
-
-    // --- Global Throttle ---
-
-    public static ThrottleMode getGlobalThrottleMode() {
-        return globalThrottleMode;
-    }
-
-    public static void setGlobalThrottleMode(ThrottleMode mode) {
-        globalThrottleMode = mode;
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static int getGlobalStaticInterval() {
-        return globalStaticInterval;
-    }
-
-    public static void setGlobalStaticInterval(int interval) {
-        globalStaticInterval = clampInterval(interval);
-        PatchConfigStore.saveFromRuntime();
-    }
-
-    public static Double getSimulatedMspt() {
-        return simulatedMspt;
-    }
-
-    public static void setSimulatedMspt(Double mspt) {
-        simulatedMspt = mspt;
-    }
-
-    public static void clearSimulatedMspt() {
-        simulatedMspt = null;
-    }
-
-    public static int resolveGlobalInterval(MinecraftServer server) {
-        if (!masterPatchEnabled) {
-            return 1;
-        }
-        ThrottleMode mode = globalThrottleMode;
-        if (mode == ThrottleMode.OFF) {
-            return 1;
-        }
-        if (mode == ThrottleMode.STATIC) {
-            return clampInterval(globalStaticInterval);
-        }
-        double mspt = getCurrentMspt(server);
-        if (mspt >= 55.0D) return 5;
-        if (mspt >= 45.0D) return 3;
-        if (mspt >= 35.0D) return 2;
-        return 1;
-    }
-
-    public static String describeGlobalThrottleMode() {
-        ThrottleMode mode = globalThrottleMode;
-        if (mode == ThrottleMode.STATIC) {
-            return mode.name().toLowerCase(Locale.ROOT) + "(" + globalStaticInterval + ")";
-        }
-        return mode.name().toLowerCase(Locale.ROOT);
-    }
-
-    public static boolean isThrottleActive() {
-        return masterPatchEnabled && globalThrottleMode != ThrottleMode.OFF;
-    }
-
-    public static double getCurrentMspt(MinecraftServer server) {
-        Double simulated = simulatedMspt;
-        if (simulated != null) {
-            return simulated.doubleValue();
-        }
-        if (server == null) {
-            return 0.0D;
-        }
-        try {
-            Method method = resolveAverageTickTimeMethod(server.getClass());
-            if (method != null) {
-                Object value = method.invoke(server);
-                if (value instanceof Number number) {
-                    return number.doubleValue() / averageTickTimeDivisor;
-                }
-            }
-        } catch (ReflectiveOperationException ignored) {
-        }
-        return 0.0D;
-    }
-
-    private static Method resolveAverageTickTimeMethod(Class<?> serverClass) {
-        if (averageTickTimeResolved) {
-            return averageTickTimeMethod;
-        }
-        synchronized (PatchRuntime.class) {
-            if (averageTickTimeResolved) {
-                return averageTickTimeMethod;
-            }
-            for (MsptAccessor accessor : MSPT_ACCESSORS) {
-                try {
-                    Method method = serverClass.getMethod(accessor.methodName());
-                    if (Number.class.isAssignableFrom(boxed(method.getReturnType()))) {
-                        averageTickTimeMethod = method;
-                        averageTickTimeDivisor = accessor.divisor();
-                        break;
-                    }
-                } catch (NoSuchMethodException ignored) {
-                    // Try the next mapping variant.
-                }
-            }
-            if (averageTickTimeMethod == null && !averageTickTimeFailureLogged) {
-                averageTickTimeFailureLogged = true;
-                ArcadiaPatchCreate.LOGGER.warn(
-                    "[ArcadiaPatchCreate] No average tick time accessor found on {}. "
-                        + "Adaptive throttling will stay inactive; use the static mode instead.",
-                    serverClass.getName()
-                );
-            }
-            averageTickTimeResolved = true;
-            return averageTickTimeMethod;
-        }
-    }
-
-    private static Class<?> boxed(Class<?> type) {
-        if (type == float.class) return Float.class;
-        if (type == double.class) return Double.class;
-        if (type == long.class) return Long.class;
-        if (type == int.class) return Integer.class;
-        return type;
-    }
-
-    private record MsptAccessor(String methodName, double divisor) {
-    }
-
-    // --- Startup restore ---
-
-    static void applyPersistedState(
-        boolean masterEnabled,
-        boolean beltEnabled,
-        boolean fluidEnabled,
-        boolean factoryEnabled,
-        boolean heatJsEnabled,
-        boolean itemDrainEnabled,
-        boolean crafterSignal,
-        boolean redstoneLink,
-        boolean capabilityGuard,
-        boolean hosePulley,
-        boolean createDropsEnabled,
-        ThrottleMode throttleMode,
-        int staticInterval,
-        int createDropsTicks
-    ) {
-        masterPatchEnabled = masterEnabled;
-        beltPatchEnabled = beltEnabled;
-        fluidPatchEnabled = fluidEnabled;
-        factoryGaugeEnabled = factoryEnabled;
-        heatJsPatchEnabled = heatJsEnabled;
-        itemDrainPatchEnabled = itemDrainEnabled;
-        crafterSignalEnabled = crafterSignal;
-        redstoneLinkEnabled = redstoneLink;
-        capabilityGuardEnabled = capabilityGuard;
-        hosePulleyEnabled = hosePulley;
-        createPhysicalItemsFastDespawnEnabled = createDropsEnabled;
-        globalThrottleMode = throttleMode;
-        globalStaticInterval = clampInterval(staticInterval);
-        createPhysicalItemsDespawnTicks = Math.max(100, Math.min(12_000, createDropsTicks));
-    }
-
-    private static int clampInterval(int interval) {
-        return Math.max(1, Math.min(5, interval));
+        return createPhysicalItemMarks;
     }
 }

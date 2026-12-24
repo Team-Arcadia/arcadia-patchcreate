@@ -4,117 +4,121 @@ import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import net.neoforged.fml.loading.FMLPaths;
 
 public final class PatchConfigStore {
 
     private static final String FILE_NAME = "arcadia-patch-create.properties";
+    // Modules removed in 1.4.2, 1.4.3 and 1.5.2, kept explicitly off so a rollback stays safe.
+    private static final List<String> REMOVED_KEYS = List.of("arm.enabled", "chute.enabled", "behaviourDispatch.enabled");
 
     private PatchConfigStore() {
     }
 
     public static void loadIntoRuntime() {
-        Path path = getConfigPath();
+        loadFrom(getConfigPath());
+    }
+
+    static void loadFrom(Path path) {
         if (!Files.exists(path)) {
-            saveFromRuntime();
+            applyDefaults();
+            saveTo(path);
             return;
         }
 
         Properties properties = new Properties();
-        boolean migrationRequired = false;
         try (InputStream input = Files.newInputStream(path)) {
             properties.load(input);
-            migrationRequired = !properties.containsKey("heatJs.enabled")
-                || !properties.containsKey("itemDrain.enabled")
-                || !properties.containsKey("crafterSignal.enabled")
-                || !properties.containsKey("redstoneLink.enabled")
-                || !properties.containsKey("capabilityGuard.enabled")
-                || !properties.containsKey("hosePulley.enabled")
-                || !"false".equalsIgnoreCase(properties.getProperty("chute.enabled"))
-                || !"false".equalsIgnoreCase(properties.getProperty("arm.enabled"))
-                || !"false".equalsIgnoreCase(properties.getProperty("behaviourDispatch.enabled"));
-            PatchRuntime.applyPersistedState(
-                getBoolean(properties, "master.enabled", true),
-                getBoolean(properties, "belt.enabled", true),
-                getBoolean(properties, "fluid.enabled", true),
-                getBoolean(properties, "factoryGauge.enabled", true),
-                getBoolean(properties, "heatJs.enabled", true),
-                getBoolean(properties, "itemDrain.enabled", true),
-                getBoolean(properties, "crafterSignal.enabled", true),
-                getBoolean(properties, "redstoneLink.enabled", true),
-                getBoolean(properties, "capabilityGuard.enabled", true),
-                getBoolean(properties, "hosePulley.enabled", true),
-                getBoolean(properties, "createDrops.enabled", false),
-                getMode(properties.getProperty("throttle.mode", "OFF")),
-                getInt(properties, "throttle.staticInterval", 2, 1, 5),
-                getInt(properties, "createDrops.despawnTicks", 1200, 100, 12000)
-            );
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
+            // Properties.load rejects a malformed unicode escape with an IllegalArgumentException.
+            applyDefaults();
             ArcadiaPatchCreate.LOGGER.warn(
-                "[ArcadiaPatchCreate] Could not load persisted config from {}. Using runtime defaults.",
+                "[ArcadiaPatchCreate] Could not read the settings in {}. Using defaults; a copy is kept as {}.",
                 path,
+                keepUnreadableCopy(path),
                 e
             );
             return;
         }
+
+        boolean migrationRequired = REMOVED_KEYS.stream()
+            .anyMatch(key -> !"false".equalsIgnoreCase(properties.getProperty(key)));
+        Map<PatchModule, Boolean> modules = new EnumMap<>(PatchModule.class);
+        for (PatchModule module : PatchModule.values()) {
+            migrationRequired |= !properties.containsKey(module.configKey());
+            modules.put(module, getBoolean(properties, module.configKey(), module.isEnabledByDefault()));
+        }
+        PatchRuntime.applyPersistedState(
+            getBoolean(properties, "master.enabled", true),
+            modules,
+            getMode(properties.getProperty("throttle.mode", "OFF")),
+            getInt(properties, "throttle.staticInterval", 2),
+            getInt(properties, "createDrops.despawnTicks", 1_200)
+        );
         if (migrationRequired) {
-            saveFromRuntime();
+            saveTo(path);
         }
     }
 
+    private static void applyDefaults() {
+        Map<PatchModule, Boolean> modules = new EnumMap<>(PatchModule.class);
+        for (PatchModule module : PatchModule.values()) {
+            modules.put(module, module.isEnabledByDefault());
+        }
+        PatchRuntime.applyPersistedState(true, modules, PatchRuntime.ThrottleMode.OFF, 2, 1_200);
+    }
+
     public static void saveFromRuntime() {
-        Path path = getConfigPath();
+        saveTo(getConfigPath());
+    }
+
+    static void saveTo(Path path) {
         Properties properties = new Properties();
         properties.setProperty("master.enabled", Boolean.toString(PatchRuntime.isMasterPatchEnabled()));
-        properties.setProperty("belt.enabled", Boolean.toString(PatchRuntime.isBeltPatchConfiguredEnabled()));
-        properties.setProperty("fluid.enabled", Boolean.toString(PatchRuntime.isFluidPatchConfiguredEnabled()));
-        properties.setProperty("factoryGauge.enabled", Boolean.toString(PatchRuntime.isFactoryGaugeConfiguredEnabled()));
-        properties.setProperty("heatJs.enabled", Boolean.toString(PatchRuntime.isHeatJsPatchConfiguredEnabled()));
-        properties.setProperty("itemDrain.enabled", Boolean.toString(PatchRuntime.isItemDrainPatchConfiguredEnabled()));
-        properties.setProperty(
-            "capabilityGuard.enabled",
-            Boolean.toString(PatchRuntime.isCapabilityGuardConfiguredEnabled())
-        );
-        properties.setProperty(
-            "redstoneLink.enabled",
-            Boolean.toString(PatchRuntime.isRedstoneLinkPatchConfiguredEnabled())
-        );
-        properties.setProperty(
-            "crafterSignal.enabled",
-            Boolean.toString(PatchRuntime.isCrafterSignalPatchConfiguredEnabled())
-        );
-        properties.setProperty(
-            "hosePulley.enabled",
-            Boolean.toString(PatchRuntime.isHosePulleyPatchConfiguredEnabled())
-        );
-        // Keep the removed 1.4.9 setting explicitly disabled for rollback safety.
-        properties.setProperty("behaviourDispatch.enabled", "false");
-        // Keep the removed 1.4.3 setting explicitly disabled for rollback safety.
-        properties.setProperty("arm.enabled", "false");
-        // Keep the removed 1.4.2 setting explicitly disabled for rollback safety.
-        properties.setProperty("chute.enabled", "false");
-        properties.setProperty(
-            "createDrops.enabled",
-            Boolean.toString(PatchRuntime.isCreatePhysicalItemsFastDespawnConfiguredEnabled())
-        );
+        for (PatchModule module : PatchModule.values()) {
+            properties.setProperty(module.configKey(), Boolean.toString(module.isConfigured()));
+        }
+        REMOVED_KEYS.forEach(key -> properties.setProperty(key, "false"));
         properties.setProperty("throttle.mode", PatchRuntime.getGlobalThrottleMode().name());
         properties.setProperty("throttle.staticInterval", Integer.toString(PatchRuntime.getGlobalStaticInterval()));
-        properties.setProperty("createDrops.despawnTicks", Integer.toString(PatchRuntime.getCreatePhysicalItemsDespawnTicks()));
+        properties.setProperty(
+            "createDrops.despawnTicks",
+            Integer.toString(PatchRuntime.getCreatePhysicalItemsDespawnTicks())
+        );
 
+        // Written beside the real file then swapped in, so a crash never leaves it half written.
+        Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
         try {
             Files.createDirectories(path.getParent());
-            try (OutputStream output = Files.newOutputStream(path)) {
+            try (OutputStream output = Files.newOutputStream(temporary)) {
                 properties.store(output, "Arcadia Patch Create runtime settings");
             }
+            try {
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
-            ArcadiaPatchCreate.LOGGER.warn(
-                "[ArcadiaPatchCreate] Could not save persisted config to {}.",
-                path,
-                e
-            );
+            ArcadiaPatchCreate.LOGGER.warn("[ArcadiaPatchCreate] Could not save settings to {}.", path, e);
+        }
+    }
+
+    private static String keepUnreadableCopy(Path path) {
+        Path copy = path.resolveSibling(path.getFileName() + ".invalid");
+        try {
+            Files.copy(path, copy, StandardCopyOption.REPLACE_EXISTING);
+            return copy.getFileName().toString();
+        } catch (IOException e) {
+            return "(copy failed)";
         }
     }
 
@@ -124,17 +128,13 @@ public final class PatchConfigStore {
 
     private static boolean getBoolean(Properties properties, String key, boolean fallback) {
         String value = properties.getProperty(key);
-        return value == null ? fallback : Boolean.parseBoolean(value);
+        return value == null ? fallback : Boolean.parseBoolean(value.trim());
     }
 
-    private static int getInt(Properties properties, String key, int fallback, int min, int max) {
-        String value = properties.getProperty(key);
-        if (value == null) {
-            return fallback;
-        }
+    /** Ranges are enforced by {@link PatchRuntime}. */
+    private static int getInt(Properties properties, String key, int fallback) {
         try {
-            int parsed = Integer.parseInt(value);
-            return Math.max(min, Math.min(max, parsed));
+            return Integer.parseInt(properties.getProperty(key, "").trim());
         } catch (NumberFormatException ignored) {
             return fallback;
         }
@@ -142,8 +142,8 @@ public final class PatchConfigStore {
 
     private static PatchRuntime.ThrottleMode getMode(String raw) {
         try {
-            return PatchRuntime.ThrottleMode.valueOf(raw.trim().toUpperCase());
-        } catch (IllegalArgumentException | NullPointerException ignored) {
+            return PatchRuntime.ThrottleMode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
             return PatchRuntime.ThrottleMode.OFF;
         }
     }

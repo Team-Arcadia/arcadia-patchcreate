@@ -21,7 +21,7 @@ public final class ItemDrainLookupReuse {
     }
 
     public static Object enterFrame() {
-        if (!PatchRuntime.isItemDrainPatchEnabled()) {
+        if (!PatchModule.ITEM_DRAIN.isEffective()) {
             return null;
         }
         FrameState state = FRAME_STATES.get();
@@ -102,7 +102,7 @@ public final class ItemDrainLookupReuse {
     }
 
     public static Object enterCanLookup(Level level, ItemStack stack) {
-        if (!PatchRuntime.isItemDrainPatchEnabled()) {
+        if (!PatchModule.ITEM_DRAIN.isEffective()) {
             return null;
         }
         Frame frame = currentFrame();
@@ -120,7 +120,7 @@ public final class ItemDrainLookupReuse {
     }
 
     public static void capturePositiveStandard(Level level, ItemStack stack, Optional<?> result) {
-        if (!PatchRuntime.isItemDrainPatchEnabled()) {
+        if (!PatchModule.ITEM_DRAIN.isEffective()) {
             return;
         }
         Frame frame = currentFrame();
@@ -167,7 +167,7 @@ public final class ItemDrainLookupReuse {
     }
 
     public static Optional<?> takeForSimulation(Level level, ItemStack stack, boolean simulate) {
-        if (!simulate || !PatchRuntime.isItemDrainPatchEnabled()) {
+        if (!simulate || !PatchModule.ITEM_DRAIN.isEffective()) {
             return null;
         }
         Frame frame = currentFrame();

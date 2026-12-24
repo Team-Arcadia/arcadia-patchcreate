@@ -5,6 +5,7 @@ import fr.arcadia.arcadiapatchcreate.bridge.BlockEntityBehaviourBridge;
 import fr.arcadia.arcadiapatchcreate.bridge.FluidTransportBehaviourBridge;
 import fr.arcadia.arcadiapatchcreate.bridge.PipeConnectionBridge;
 import fr.arcadia.arcadiapatchcreate.runtime.FluidInterfaceMapSupport;
+import fr.arcadia.arcadiapatchcreate.runtime.PatchModule;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -31,7 +32,7 @@ public abstract class MixinFluidTransportBehaviour {
         remap = false
     )
     private void arcadiaPatchCreate$skipTrulyIdlePipe(CallbackInfo ci) {
-        if (!PatchRuntime.isFluidPatchEnabled()) {
+        if (!PatchModule.FLUID.isEffective()) {
             return;
         }
         if (!((Object) this instanceof BlockEntityBehaviourBridge owner)

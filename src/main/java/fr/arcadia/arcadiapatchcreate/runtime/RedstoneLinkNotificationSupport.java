@@ -34,7 +34,7 @@ public final class RedstoneLinkNotificationSupport {
 
     public static void beginTick(BlockState state, ServerLevel serverLevel, BlockPos blockPos) {
         reset();
-        if (!PatchRuntime.isRedstoneLinkPatchEnabled() || serverLevel == null || blockPos == null) {
+        if (!PatchModule.REDSTONE_LINK.isEffective() || serverLevel == null || blockPos == null) {
             return;
         }
         try {

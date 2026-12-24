@@ -29,7 +29,7 @@ public final class FluidInterfaceMapSupport {
     }
 
     public static void compact(Object behaviour) {
-        if (!PatchRuntime.isFluidPatchEnabled() || !(behaviour instanceof FluidTransportBehaviourBridge bridge)) {
+        if (!PatchModule.FLUID.isEffective() || !(behaviour instanceof FluidTransportBehaviourBridge bridge)) {
             return;
         }
 

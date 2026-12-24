@@ -3,8 +3,8 @@
 `arcadia-patch-create` is a focused NeoForge performance patch mod for Arcadia's Minecraft 1.21.1 server stack.
 
 It removes redundant work from Create and a few of its addons without changing how any machine behaves. Every
-optimization can be toggled at runtime, is validated against an exact bytecode fingerprint, and falls back to the
-original logic whenever anything is unexpected.
+optimization of a Create class can be toggled at runtime, is validated against an exact bytecode fingerprint, and falls
+back to the original logic whenever anything is unexpected.
 
 Project links:
 
@@ -19,10 +19,10 @@ Project links:
 | NeoForge | `21.1.221` |
 | Create | `6.0.10` |
 | Java | `21` |
-| Mod version | `1.4.9` |
+| Mod version | `1.5.2` |
 
-Server-side only. The admin panel uses a vanilla menu type, so it works in single player and on a dedicated server
-without any client-side installation.
+The optimizations run on a dedicated server only, and players do not need the mod to join: the admin panel uses a vanilla
+menu type. Installed on a client, the mod only brings its collision crash guard, and the panel says so.
 
 ## Patch set
 
@@ -32,43 +32,46 @@ without any client-side installation.
 |---|---|
 | CreateHeatJS metadata cache | A full recipe-list scan on every basin heat check |
 | Item Drain lookup reuse | The duplicate recipe lookup inside a single processing call |
+| Spout recipe index | The scan of every filling recipe, each tick, for an item waiting under a spout |
 | Fluid pipe idle fast-path | The tick of pipes with no pressure and no flow |
 | Fluid pipe connection map | Hash-table iteration over a six-entry map, four times per pipe per tick |
 | Belt empty fast-path | The tick of belts holding no items |
-| Factory Gauge throttle | Panel inspections while the global throttle is engaged |
 | Hose Pulley search | The list shuffle and the repeated chunk lookups of every searched block |
 | Hose Pulley check replay | The walk of a bottomless body in which no fluid moved since the last check |
-| Mechanical Crafter signal cache | The six-neighbour redstone scan of every crafter on every tick |
-| Redstone Link notifications | Neighbour updates of links whose signal did not change |
+| Crafter signal cache | The redstone read of each mechanical crafter, until a neighbour changes |
+| Redstone Link notifications | Neighbour updates sent when neither the signal nor the block changed |
+| Factory Gauge throttle | Checks of stable gauges while the global throttle is engaged (off by default) |
 
 ### Stability
 
 - Reject unreadable or corrupted contraption NBT before Create dereferences it.
 - Guard invalid continuous OBB collision manifolds where Create can expose a null axis.
+- Guard fluid networks against a capability cache that NeoForge closed for good, then rebuild the source.
 - Discard invalid contraption entities on load instead of crashing the server tick.
-- Survive a stale Create capability cache instead of crashing the server tick.
 
 ### Optional
 
-- Faster despawn for physical items dropped by Create machines, off by default.
+- Faster despawn for items thrown on the ground by Create machines, off by default. Items dropped by a player or a mob,
+  including one killed by a machine, keep their normal lifetime.
 
 ## Safety model
 
-Every patch answers three separate questions, all three visible in the admin panel:
+Every module answers three separate questions, all visible in the admin panel:
 
-- **configured** - is the toggle on?
-- **available** - did the target bytecode match its fingerprint?
-- **effective** - is the patch actually running?
+- **configured** - is the switch on?
+- **available** - is the target the exact version this patch was written for?
+- **applied** - did Mixin really accept the patch? Checked once at server start; a rejected patch is logged as an error.
 
-A patch is applied only when the target class matches an exact SHA-256 hash *and* the expected member layout and call
-chain. A missing addon, a Create update, or any unknown bytecode disables the related patch group and leaves the
-original logic untouched. The mod still starts normally.
+A module runs only when all three are true and the master switch is on. Each module that changes a Create or addon class
+requires an exact SHA-256 match, so a missing addon, a Create update or any unknown bytecode leaves the original logic
+untouched. The mod still starts normally. The contraption and collision crash guards, and Create Drops, which only changes
+a vanilla class, are not fingerprinted.
 
-No cache outlives the call that created it unless its invalidation is proven. Recipe metadata is keyed per
-`RecipeManager` and rebuilt on datapack reload; per-call frames are cleared in a `finally` block and reset when
-reopened, so nothing is ever reused across ticks.
+Recipe metadata and the spout index are keyed per
+`RecipeManager` and rebuilt on datapack reload. The spout index only narrows down which recipes to test: every answer is
+still computed by the recipes themselves. Per-call frames are cleared in a `finally` block and reset when reopened.
 
-The Hose Pulley is the one patch that remembers across ticks. A pulley on a body over Create's block threshold
+The Hose Pulley also remembers across ticks. A pulley on a body over Create's block threshold
 checks every 16 seconds that the body is still that large. The patch records which chunk sections that check read
 and counts, per section, the block changes that replace a fluid. While no count moved and every section is still
 loaded, the next check waits its usual number of ticks and ends as Create's would, without walking the body.
@@ -77,18 +80,27 @@ loaded, the next check waits its usual number of ticks and ends as Create's woul
 
 ```
 /arcadiapatchcreate panel                    open the admin panel
-/arcadiapatchcreate status                   one-line status of every module
-/arcadiapatchcreate debug dump               detailed runtime report
+/arcadiapatchcreate status                   state of every module, one per line
+/arcadiapatchcreate debug dump               every setting and counter
 /arcadiapatchcreate <module> enabled <bool>  toggle a single module
+/arcadiapatchcreate <module> status          state and counters of a single module
+/arcadiapatchcreate createDrops seconds <n>  despawn delay, does not turn the module on
 /arcadiapatchcreate throttle mode <mode>     off | static <interval> | adaptive
+/arcadiadiag                                 give the block analysis tool
 ```
 
-Modules: `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `crafter`, `redstoneLink`,
-`createDrops`.
+Modules: `belt`, `fluid`, `itemDrain`, `spout`, `hosePulley`, `crafter`, `factoryGauge`, `heatJs`, `redstoneLink`,
+`capabilityGuard`, `createDrops`. `master enabled <bool>` suspends all of them and keeps their settings; the contraption
+and collision guards stay on.
+
+The panel and the analysis tool are shown in French or English, following each player's own game language.
+
+`/arcadiadiag` is open to operators and to groups holding `arcadia.patchcreate.diagnose` in LuckPerms. Left-click a Create
+machine with the tool to compare its cost with the other machines of its type.
 
 State is persisted to `config/arcadia-patch-create.properties` and reapplied on startup.
 
-The global throttle spaces out passive inspections when the server is under load. In `adaptive` mode the interval
+The global throttle spaces out the checks of stable Factory Gauges when the server is under load. In `adaptive` mode the interval
 follows the measured MSPT at the 35 / 45 / 55 ms steps; `static` uses a fixed interval regardless of load.
 
 ## Build
@@ -109,13 +121,29 @@ Started with `-Darcadia_patch_create.verifyHosePulley=true`, the server runs Cre
 patched one on the same input and reports any difference in the log and in `debug dump`. It is slower than no
 patch at all: keep it for test servers.
 
+Before a release, check that every compatible patch is really applied. The build fails when one is not:
+
+```
+./gradlew runSelfCheck
+```
+
+Then run the in-game tests. They start a server without a window, build real Create machines, run each one with its
+patch on and off, and compare the result. The build fails when a test does:
+
+```
+./gradlew runGameTest
+```
+
+To run them alongside other mods, put the jars in `run/game-test/mods`.
+
 ## Repository layout
 
-- `src/main/java/.../bootstrap` - fingerprint validation, decides which mixins apply
+- `src/main/java/.../bootstrap` - fingerprint validation, decides which mixins apply and records which ones did
 - `src/main/java/.../mixin` - the patches themselves
-- `src/main/java/.../bridge` - direct accessors to Create state, used instead of reflection
+- `src/main/java/.../bridge` - direct accessors to state added by the patches
 - `src/main/java/.../runtime` - patch state, counters, configuration persistence
 - `src/main/java/.../command`, `.../menu`, `.../debug` - administration surface
+- `src/gametest` - in-game tests, never packaged in the released jar
 
 Test procedures, benchmarks and server analysis reports are kept internally and are not published with the mod.
 
@@ -123,6 +151,7 @@ Test procedures, benchmarks and server analysis reports are kept internally and 
 
 A patch is merged only when it meets all of the following:
 
+- `runSelfCheck` and `runGameTest` pass
 - clean server startup with and without every optional addon
 - no gameplay regression: no machine slowed, no reaction delayed, no event missed
 - a measured improvement on the targeted hotspot, verified by an A/B profile on the same server
@@ -150,10 +179,11 @@ laisse la logique d'origine en place au moindre doute.
 | NeoForge | `21.1.221` |
 | Create | `6.0.10` |
 | Java | `21` |
-| Version du mod | `1.4.9` |
+| Version du mod | `1.5.2` |
 
-Côté serveur uniquement. Le panneau d'administration utilise un type de menu vanilla : il fonctionne en solo comme
-sur un serveur dédié, sans rien installer sur le client.
+Les optimisations tournent sur serveur dédié uniquement, et les joueurs n'ont pas besoin du mod : le panneau
+d'administration utilise un type de menu vanilla. Installé sur un client, le mod n'apporte que sa protection contre
+les crashs de collision, et le panneau le dit.
 
 ## Correctifs
 
@@ -163,10 +193,11 @@ sur un serveur dédié, sans rien installer sur le client.
 |---|---|
 | Cache des métadonnées CreateHeatJS | Un parcours complet des recettes à chaque test de chaleur d'un bassin |
 | Item Drain | La seconde recherche de recette dans un même appel de traitement |
+| Index des recettes du Spout | Le parcours de toutes les recettes de remplissage, à chaque tick, pour un objet qui attend sous un Spout |
 | Tuyaux au repos | Le tick des tuyaux sans pression ni flux |
 | Carte des connexions de tuyau | Le parcours d'une table de hachage pour six entrées, quatre fois par tuyau et par tick |
 | Tapis vides | Le tick des tapis qui ne portent rien |
-| Factory Gauge | Les inspections de panneaux quand le bridage global est actif |
+| Factory Gauge | Les contrôles des jauges stables quand le bridage global est actif (désactivé par défaut) |
 | Recherche des Hose Pulley | Le décalage de liste et les recherches de chunk répétées pour chaque bloc exploré |
 | Rejeu des contrôles de Hose Pulley | Le parcours d'un corps sans fond où aucun fluide n'a bougé depuis le dernier contrôle |
 | Signal des Mechanical Crafter | La lecture de redstone des six voisins de chaque crafter à chaque tick |
@@ -181,7 +212,8 @@ sur un serveur dédié, sans rien installer sur le client.
 
 ### En option
 
-- Disparition plus rapide des objets physiques lâchés par les machines Create, désactivée par défaut.
+- Disparition plus rapide des objets jetés au sol par les machines Create, désactivée par défaut. Les objets lâchés par
+  un joueur ou un mob, même tué par une machine, gardent leur durée normale.
 
 ## Modèle de sécurité
 
@@ -189,17 +221,17 @@ Chaque correctif répond à trois questions, toutes visibles dans le panneau d'a
 
 - **configured** : l'interrupteur est-il sur marche ?
 - **available** : le bytecode visé correspond-il à son empreinte ?
-- **effective** : le correctif tourne-t-il vraiment ?
+- **applied** : Mixin a-t-il vraiment accepté le correctif ? Vérifié une fois au démarrage ; un refus est signalé en erreur.
 
 Un correctif ne s'applique que si la classe visée a le SHA-256 attendu *et* les membres et appels attendus. Un addon
 absent, une mise à jour de Create ou un bytecode inconnu désactivent le groupe concerné et laissent la logique
 d'origine intacte. Le mod démarre quand même normalement.
 
 Aucun cache ne survit à l'appel qui l'a créé si son invalidation n'est pas prouvée. Les métadonnées de recettes sont
-rangées par `RecipeManager` et reconstruites au rechargement des datapacks ; les cadres par appel sont vidés dans un
-bloc `finally` et remis à zéro à la réouverture, donc rien n'est réutilisé d'un tick à l'autre.
+et l'index du Spout sont rangés par `RecipeManager` et reconstruits au rechargement des datapacks ; les cadres par appel sont vidés dans un
+bloc `finally` et remis à zéro à la réouverture.
 
-La Hose Pulley est le seul correctif qui garde une mémoire entre les ticks. Une Hose Pulley posée sur un corps
+La Hose Pulley garde elle aussi une mémoire entre les ticks. Une Hose Pulley posée sur un corps
 au-dessus du seuil de blocs de Create vérifie toutes les 16 secondes que le corps est toujours aussi grand. Le
 correctif note quelles sections de chunk ce contrôle a lues et compte, par section, les changements de bloc qui
 remplacent un fluide. Tant qu'aucun compteur n'a bougé et que chaque section est encore chargée, le contrôle suivant
@@ -209,14 +241,18 @@ attend son nombre de ticks habituel et se termine comme celui de Create, sans pa
 
 ```
 /arcadiapatchcreate panel                    ouvre le panneau d'administration
-/arcadiapatchcreate status                   état de chaque module sur une ligne
+/arcadiapatchcreate status                   état de chaque module, un par ligne
 /arcadiapatchcreate debug dump               rapport d'exécution détaillé
 /arcadiapatchcreate <module> enabled <bool>  active ou désactive un module
+/arcadiapatchcreate <module> status          état et compteurs d'un module
 /arcadiapatchcreate throttle mode <mode>     off | static <intervalle> | adaptive
+/arcadiadiag                                 donne l'outil d'analyse de bloc
 ```
 
-Modules : `master`, `belt`, `fluid`, `hosePulley`, `factoryGauge`, `heatJs`, `itemDrain`, `crafter`, `redstoneLink`,
-`createDrops`.
+Modules : `belt`, `fluid`, `itemDrain`, `spout`, `hosePulley`, `crafter`, `factoryGauge`, `heatJs`, `redstoneLink`,
+`capabilityGuard`, `createDrops`. `master enabled <bool>` les suspend tous en gardant leurs réglages.
+
+Le panneau et l'outil d'analyse s'affichent en français ou en anglais, selon la langue du jeu de chaque joueur.
 
 L'état est enregistré dans `config/arcadia-patch-create.properties` et réappliqué au démarrage.
 
@@ -241,6 +277,14 @@ Lancé avec `-Darcadia_patch_create.verifyHosePulley=true`, le serveur fait tour
 à côté de la version corrigée, sur les mêmes entrées, et signale tout écart dans le log et dans `debug dump`. C'est
 plus lent que sans correctif : à garder pour les serveurs de test.
 
+Avant une version, ces deux commandes vérifient que chaque correctif compatible est appliqué, puis comparent de vraies
+machines Create avec et sans leur correctif :
+
+```
+./gradlew runSelfCheck
+./gradlew runGameTest
+```
+
 ## Organisation du dépôt
 
 - `src/main/java/.../bootstrap` : validation des empreintes, décide quels mixins s'appliquent
@@ -248,6 +292,7 @@ plus lent que sans correctif : à garder pour les serveurs de test.
 - `src/main/java/.../bridge` : accès directs à l'état de Create, à la place de la réflexion
 - `src/main/java/.../runtime` : état des correctifs, compteurs, persistance de la configuration
 - `src/main/java/.../command`, `.../menu`, `.../debug` : surface d'administration
+- `src/gametest` : tests en jeu, jamais inclus dans le jar publié
 
 Les procédures de test, les benchmarks et les rapports d'analyse de serveurs restent internes et ne sont pas publiés
 avec le mod.
@@ -256,6 +301,7 @@ avec le mod.
 
 Un correctif n'est fusionné que s'il remplit toutes ces conditions :
 
+- `runSelfCheck` et `runGameTest` réussissent
 - démarrage propre du serveur avec et sans chaque addon optionnel
 - aucune régression de gameplay : aucune machine ralentie, aucune réaction retardée, aucun événement manqué
 - un gain mesuré sur le point chaud visé, vérifié par un profil A/B sur le même serveur, module désactivé puis activé,

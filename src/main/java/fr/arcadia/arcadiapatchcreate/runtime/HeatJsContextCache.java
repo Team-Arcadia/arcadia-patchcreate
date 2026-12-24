@@ -32,7 +32,7 @@ public final class HeatJsContextCache {
     }
 
     public static Object createContext(Level level, Recipe<?> recipe) {
-        if (!PatchRuntime.isHeatJsPatchEnabled() || level == null || recipe == null) {
+        if (!PatchModule.HEAT_JS.isEffective() || level == null || recipe == null) {
             return null;
         }
 

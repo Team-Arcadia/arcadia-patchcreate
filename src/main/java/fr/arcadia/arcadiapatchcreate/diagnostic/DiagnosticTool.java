@@ -1,10 +1,12 @@
 package fr.arcadia.arcadiapatchcreate.diagnostic;
 
 import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
+import fr.arcadia.arcadiapatchcreate.runtime.Text;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -33,12 +35,12 @@ public final class DiagnosticTool {
     private DiagnosticTool() {
     }
 
-    public static ItemStack create() {
+    public static ItemStack create(ServerPlayer player) {
         ItemStack stack = new ItemStack(Items.CLOCK);
         CompoundTag tag = new CompoundTag();
         tag.putBoolean(MARKER, true);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Outil de diagnostic Arcadia")
+        stack.set(DataComponents.CUSTOM_NAME, text(player, "Arcadia diagnostic tool", "Outil de diagnostic Arcadia")
             .withStyle(ChatFormatting.AQUA));
         return stack;
     }
@@ -61,14 +63,15 @@ public final class DiagnosticTool {
      */
     public static void begin(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (pendingPlayer != null) {
-            player.sendSystemMessage(Component.literal("Une analyse est déjà en cours, patiente.")
+            player.sendSystemMessage(text(player,
+                "An analysis is already running, please wait.", "Une analyse est déjà en cours, patiente.")
                 .withStyle(ChatFormatting.YELLOW));
             return;
         }
 
         BlockEntity blockEntity = level.getBlockEntity(pos);
-        if (blockEntity == null) {
-            // Nothing to time: answer immediately rather than wait five seconds for nothing.
+        if (blockEntity == null || !CreateBlockInspector.isCreateBlockEntity(blockEntity)) {
+            // Nothing this mod can time: answer immediately rather than wait five seconds for nothing.
             BlockDiagnostics.report(player, level, pos);
             return;
         }
@@ -77,9 +80,9 @@ public final class DiagnosticTool {
         pendingLevel = level;
         pendingPos = pos.immutable();
         ticksLeft = DiagnosticProbe.SAMPLE_TICKS;
-        DiagnosticProbe.start(level, pos, blockEntityTypeName(level, pos, blockEntity));
+        DiagnosticProbe.start(level, pos, blockEntity.getType());
 
-        player.sendSystemMessage(Component.literal("Analyse en cours… (5 secondes)")
+        player.sendSystemMessage(text(player, "Analysing… (5 seconds)", "Analyse en cours… (5 secondes)")
             .withStyle(ChatFormatting.AQUA));
     }
 
@@ -103,17 +106,15 @@ public final class DiagnosticTool {
             BlockDiagnostics.report(player, level, pos);
         } catch (RuntimeException | LinkageError exception) {
             ArcadiaPatchCreate.LOGGER.warn("[ArcadiaPatchCreate] Diagnostic report failed.", exception);
-            player.sendSystemMessage(Component.literal("L'analyse a échoué, réessaie.")
+            player.sendSystemMessage(text(player, "The analysis failed, try again.", "L'analyse a échoué, réessaie.")
                 .withStyle(ChatFormatting.RED));
         } finally {
             DiagnosticProbe.stop();
         }
     }
 
-    /** Same identifier the chunk ticker reports, so peers match exactly. */
-    private static String blockEntityTypeName(ServerLevel level, BlockPos pos, BlockEntity blockEntity) {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE
-            .getKey(blockEntity.getType()).toString();
+    private static MutableComponent text(ServerPlayer player, String english, String french) {
+        return Component.literal(Text.of(english, french).get(Text.prefersFrench(player)));
     }
 
     public static int cooldownTicks() {

@@ -4,15 +4,59 @@ All notable changes to Arcadia Patch Create are documented here.
 
 ---
 
-## [Unreleased]
+## [1.5.2] - 2026-12-24
+
+### Performance
+
+- **Spout** — An item waiting under a Spout that cannot fill it no longer scans every filling recipe each tick. Same results, same timing. Toggle: `spout`.
+- **Factory Gauge** — No more reflection, and nothing to do at all while the throttle is off.
+
+### Fixed
+
+- **Rejected patches** — Every patch is now checked at server start. One refused by Mixin is reported instead of being shown as running.
+- **Fluid networks** — After the crash guard steps in, the fluid source is rebuilt, so the transfer resumes instead of staying stuck.
+- **Create Drops** — Only items thrown by machines despawn sooner. Loot from players and mobs keeps its normal lifetime.
+- **Create Drops delay** — Changing the delay no longer turns the module on.
+- **Settings** — A crash while saving can no longer leave a half-written file, and an unreadable one is kept as a copy.
+
+### Changed
+
+- **Admin panel** — Rebuilt: one page per module, live figures, French or English following each player's game language.
+- **Commands** — Every module has the same `enabled` and `status` commands.
 
 ### Removed
 
 - **Behaviour dispatch** — Measured on 9,300 Create block entities: no gain, so the module, its `dispatch` command and its panel page are gone. Old configs still load fine.
 
+### Added
+
+- **In-game tests** — 18 tests run real Create machines with each patch on and off and compare them tick by tick.
+
+### Performance
+
+- **Spout** — Un objet qui attend sous un Spout incapable de le remplir ne fait plus relire toutes les recettes à chaque tick. Mêmes résultats, même rythme. Interrupteur : `spout`.
+- **Factory Gauge** — Plus de réflexion, et rien à faire quand le bridage est éteint.
+
+### Correctifs
+
+- **Correctifs refusés** — Chaque correctif est vérifié au démarrage du serveur. S'il est refusé par Mixin, c'est signalé au lieu d'être affiché comme actif.
+- **Réseaux de fluides** — Après un crash évité, la source de fluide est reconstruite : le transfert reprend au lieu de rester bloqué.
+- **Create Drops** — Seuls les objets jetés par les machines disparaissent plus tôt. Le butin des joueurs et des mobs garde sa durée normale.
+- **Délai de Create Drops** — Changer le délai n'active plus le module.
+- **Réglages** — Un crash pendant l'enregistrement ne laisse plus de fichier à moitié écrit, et un fichier illisible est conservé en copie.
+
+### Modifications
+
+- **Panneau d'administration** — Refait : une page par module, chiffres en direct, en français ou en anglais selon la langue du jeu de chaque joueur.
+- **Commandes** — Chaque module a les mêmes commandes `enabled` et `status`.
+
 ### Retraits
 
 - **Dispatch des behaviours** — Mesuré sur 9 300 block entities Create : aucun gain. Le module, sa commande `dispatch` et sa page du panneau s'en vont. Les anciennes configs se chargent sans souci.
+
+### Ajouts
+
+- **Tests en jeu** — 18 tests font tourner de vraies machines Create avec et sans chaque correctif, et les comparent tick par tick.
 
 ---
 

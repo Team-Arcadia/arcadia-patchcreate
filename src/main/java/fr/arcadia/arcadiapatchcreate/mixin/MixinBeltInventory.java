@@ -1,5 +1,6 @@
 package fr.arcadia.arcadiapatchcreate.mixin;
 
+import fr.arcadia.arcadiapatchcreate.runtime.PatchModule;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +34,7 @@ public abstract class MixinBeltInventory {
         remap = false
     )
     private void arcadiaPatchCreate$skipEmptyBeltTick(CallbackInfo ci) {
-        if (!PatchRuntime.isBeltPatchEnabled()) {
+        if (!PatchModule.BELT.isEffective()) {
             return;
         }
         // Create has already processed lazy-client state, pending inserts/removals and belt reversals here.

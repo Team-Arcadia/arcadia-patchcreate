@@ -6,6 +6,7 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import fr.arcadia.arcadiapatchcreate.bridge.FluidSearchBridge;
 import fr.arcadia.arcadiapatchcreate.runtime.FluidSearchVerifier;
 import fr.arcadia.arcadiapatchcreate.runtime.FluidValidationRecord;
+import fr.arcadia.arcadiapatchcreate.runtime.PatchModule;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,7 @@ public abstract class MixinFluidDrainingBehaviour extends FluidManipulationBehav
         if (known && !FluidSearchVerifier.ENABLED) {
             arcadiaPatchCreate$lastCheck = last;
             arcadiaPatchCreate$replayTicks = last.ticks();
-        } else if (PatchRuntime.isHosePulleyPatchEnabled() && isInfinite()) {
+        } else if (PatchModule.HOSE_PULLEY.isEffective() && isInfinite()) {
             arcadiaPatchCreate$predictedTicks = known ? last.ticks() : 0;
             arcadiaPatchCreate$recording = new FluidValidationRecord(root, fluid, maxBlocks(), maxRange());
         }
@@ -133,7 +134,7 @@ public abstract class MixinFluidDrainingBehaviour extends FluidManipulationBehav
 
     @Unique
     private boolean arcadiaPatchCreate$stillHolds(@Nullable FluidValidationRecord check, BlockPos root) {
-        return check != null && PatchRuntime.isHosePulleyPatchEnabled() && isInfinite()
+        return check != null && PatchModule.HOSE_PULLEY.isEffective() && isInfinite()
             && getWorld() instanceof ServerLevel level && check.covers(root, fluid, maxBlocks(), maxRange())
             && canDrainInfinitely(fluid) && check.isUnchanged(level);
     }

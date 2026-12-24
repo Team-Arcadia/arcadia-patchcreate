@@ -12,6 +12,7 @@ import fr.arcadia.arcadiapatchcreate.bridge.FluidSearchBridge;
 import fr.arcadia.arcadiapatchcreate.runtime.FluidSearchVerifier;
 import fr.arcadia.arcadiapatchcreate.runtime.FluidSearchWindow;
 import fr.arcadia.arcadiapatchcreate.runtime.FluidValidationRecord;
+import fr.arcadia.arcadiapatchcreate.runtime.PatchModule;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import java.util.ArrayList;
@@ -94,7 +95,7 @@ public abstract class MixinFluidManipulationBehaviour extends BlockEntityBehavio
         boolean searchDownward,
         Operation<Fluid> original
     ) throws ChunkNotLoadedException {
-        if (!PatchRuntime.isHosePulleyPatchEnabled() || !(getWorld() instanceof ServerLevel level)) {
+        if (!PatchModule.HOSE_PULLEY.isEffective() || !(getWorld() instanceof ServerLevel level)) {
             return original.call(fluid, frontier, visited, add, searchDownward);
         }
         PatchRuntime.incrementHosePulleySearches();
@@ -112,7 +113,7 @@ public abstract class MixinFluidManipulationBehaviour extends BlockEntityBehavio
     @WrapMethod(method = "comparePositions", require = 0)
     private int arcadiaPatchCreate$comparePositions(BlockPosEntry e1, BlockPosEntry e2, Operation<Integer> original) {
         BlockPos root = rootPos;
-        if (!PatchRuntime.isHosePulleyPatchEnabled() || root == null) {
+        if (!PatchModule.HOSE_PULLEY.isEffective() || root == null) {
             return original.call(e1, e2);
         }
 
