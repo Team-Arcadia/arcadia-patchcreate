@@ -21,3 +21,5 @@ reports/
 *.tmp
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+docs/research/
+docs/stable/
