@@ -112,6 +112,14 @@ public enum PatchModule {
             new Counter("crashesPrevented", Text.of("Crashes prevented", "Crashs évités"), PatchRuntime::getCapabilityGuardCatches),
             new Counter("recoveries", Text.of("Sources rebuilt", "Sources reconstruites"), PatchRuntime::getCapabilityGuardRecoveries))),
 
+    CREATE_FOOD("createFood", "createFood", true, Text.of("Create: Food", "Create: Food"),
+        Text.of("No recipe search on blocks that never convert", "Pas de recherche sur un bloc non transformable"),
+        List.of("MixinBlockFoodConversion"),
+        "dev.averageanime.block.type.display.BlockFoodConversion",
+        ArcadiaMixinPlugin::isCreateFoodTargetCompatible,
+        List.of(new Counter("skippedSearches", Text.of("Skipped searches", "Recherches évitées"),
+            PatchRuntime::getCreateFoodSkips))),
+
     CREATE_DROPS("createDrops", "createDrops", false, Text.of("Create Drops", "Objets éjectés"),
         Text.of("Machine output on the ground despawns sooner", "Les objets éjectés au sol disparaissent plus tôt"),
         List.of("MixinItemEntityFastDespawn"),

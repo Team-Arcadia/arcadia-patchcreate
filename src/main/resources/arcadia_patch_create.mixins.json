@@ -13,6 +13,7 @@
     "MixinBeltInventory",
     "MixinBlockEntityBehaviourBridge",
     "MixinBlockEntityTickerProbe",
+    "MixinBlockFoodConversion",
     "MixinContraption",
     "MixinCreateBlockCapabilityCacheProvider",
     "MixinFactoryPanelBehaviour",

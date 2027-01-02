@@ -63,6 +63,9 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour";
     private static final String FACTORY_PANEL_BLOCK_ENTITY =
         "com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity";
+    private static final String BLOCK_FOOD_CONVERSION =
+        "dev.averageanime.block.type.display.BlockFoodConversion";
+    private static final String FOOD_CONVERSION = "dev.averageanime.block.type.display.FoodConversion";
 
     // Fingerprint the exact implementations whose remaining bytecode is skipped or
     // whose result is reused. A future upstream build may keep every signature while
@@ -110,6 +113,10 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "3bb7e0f86f47b6249b2cbd4e52b87000c79dd45d7d864ebc192bba7bffd84b19";
     private static final String FACTORY_PANEL_BLOCK_ENTITY_6_0_10_SHA256 =
         "da65871e2d9a29856beb9229d9897cee5a3b19d0181b4caf1ec0eb867ba3ffb3";
+    private static final String BLOCK_FOOD_CONVERSION_3_2_0_SHA256 =
+        "73d8f9d7330403f05d99c160cd1879719841248e5a5a4695588c124d93a3817c";
+    private static final String FOOD_CONVERSION_3_2_0_SHA256 =
+        "2ebc8faf1ecfa837836376f6394b89729d0021e7e3dd5637ef9b6e46dc6e4ed3";
 
     private static final Member GET_WORLD = new Member("getWorld", "()Lnet/minecraft/world/level/Level;");
     private static final Member GET_POS = new Member("getPos", "()Lnet/minecraft/core/BlockPos;");
@@ -164,6 +171,11 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "tryDeposit",
         "(Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Z)Z"
     );
+    private static final Member TRY_TRANSFORM = new Member(
+        "tryTransform",
+        "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;"
+            + "Lnet/minecraft/world/InteractionHand;Lnet/minecraft/core/BlockPos;)Z"
+    );
     private static final Member SOFT_RESET = new Member("softReset", "(Lnet/minecraft/core/BlockPos;)V");
 
     private static final Invocation CAN_EMPTY_INVOCATION = new Invocation(
@@ -206,6 +218,7 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 "MixinFluidFillingBehaviour", "MixinLevelChunkSection" -> isHosePulleyTargetCompatible();
             case "MixinCreateBlockCapabilityCacheProvider" -> isCapabilityGuardTargetCompatible();
             case "MixinFluidHandlerSource", "MixinFluidNetwork" -> isCapabilityRecoveryTargetCompatible();
+            case "MixinBlockFoodConversion" -> isCreateFoodTargetCompatible();
             case "MixinFactoryPanelBehaviour" -> isFactoryGaugeTargetCompatible();
             case "MixinRedstoneLinkBlock", "MixinRedstoneLinkBlockEntityBridge" ->
                 isRedstoneLinkTargetCompatible();
@@ -342,6 +355,22 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
     public static boolean isFactoryGaugeTargetCompatible() {
         return shape(FACTORY_PANEL).hasFingerprint(FACTORY_PANEL_6_0_10_SHA256)
             && shape(FACTORY_PANEL_BLOCK_ENTITY).hasFingerprint(FACTORY_PANEL_BLOCK_ENTITY_6_0_10_SHA256);
+    }
+
+    /**
+     * Asking for the eligibility first is only equivalent while the recipe search changes nothing
+     * and while both checks refuse the click the same way, so both classes are fingerprinted.
+     */
+    public static boolean isCreateFoodTargetCompatible() {
+        ClassShape conversion = shape(BLOCK_FOOD_CONVERSION);
+        return conversion.hasFingerprint(BLOCK_FOOD_CONVERSION_3_2_0_SHA256)
+            && shape(FOOD_CONVERSION).hasFingerprint(FOOD_CONVERSION_3_2_0_SHA256)
+            && conversion.hasMethod(new Member("isEligible",
+                "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/item/ItemStack;Z)Z"))
+            && conversion.hasInvocation(TRY_TRANSFORM, new Invocation(FOOD_CONVERSION, "resolve",
+                "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;"
+                    + "Lnet/minecraft/world/item/ItemStack;I)"
+                    + "Ldev/averageanime/block/type/display/FoodConversion$Outcome;"));
     }
 
     /** Tells an addon that is not installed from one whose version is unknown. */

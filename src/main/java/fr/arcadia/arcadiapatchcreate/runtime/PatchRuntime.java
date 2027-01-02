@@ -61,6 +61,7 @@ public final class PatchRuntime {
     private static long crafterSignalReuses;
     private static long crafterSignalReads;
     private static long crafterSignalInvalidations;
+    private static long createFoodSkips;
     private static long createPhysicalItemMarks;
 
     private PatchRuntime() {
@@ -440,6 +441,14 @@ public final class PatchRuntime {
 
     public static long getCrafterSignalInvalidations() {
         return crafterSignalInvalidations;
+    }
+
+    public static void incrementCreateFoodSkips() {
+        createFoodSkips++;
+    }
+
+    public static long getCreateFoodSkips() {
+        return createFoodSkips;
     }
 
     public static long incrementCreatePhysicalItemMarks() {
