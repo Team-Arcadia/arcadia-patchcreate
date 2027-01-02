@@ -19,7 +19,7 @@ Project links:
 | NeoForge | `21.1.221` |
 | Create | `6.0.10` |
 | Java | `21` |
-| Mod version | `1.5.2` |
+| Mod version | `1.5.3` |
 
 The optimizations run on a dedicated server only, and players do not need the mod to join: the admin panel uses a vanilla
 menu type. Installed on a client, the mod only brings its collision crash guard, and the panel says so.
@@ -187,7 +187,7 @@ laisse la logique d'origine en place au moindre doute.
 | NeoForge | `21.1.221` |
 | Create | `6.0.10` |
 | Java | `21` |
-| Version du mod | `1.5.2` |
+| Version du mod | `1.5.3` |
 
 Les optimisations tournent sur serveur dédié uniquement, et les joueurs n'ont pas besoin du mod : le panneau
 d'administration utilise un type de menu vanilla. Installé sur un client, le mod n'apporte que sa protection contre

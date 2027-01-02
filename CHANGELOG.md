@@ -4,7 +4,7 @@ All notable changes to Arcadia Patch Create are documented here.
 
 ---
 
-## [Unreleased]
+## [1.5.3] - 2027-01-02
 
 ### Fixed
 
