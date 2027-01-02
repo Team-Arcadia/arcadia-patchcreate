@@ -41,6 +41,8 @@ menu type. Installed on a client, the mod only brings its collision crash guard,
 | Crafter signal cache | The redstone read of each mechanical crafter, until a neighbour changes |
 | Redstone Link notifications | Neighbour updates sent when neither the signal nor the block changed |
 | Factory Gauge throttle | Checks of stable gauges while the global throttle is engaged (off by default) |
+| Create: Food clicks | The search through every crafting recipe when a deployer or a player clicks a block that Create: Food never converts |
+| Create: Food recipe index | The same search on a food block, when no crafting recipe fits the two items |
 
 ### Stability
 
@@ -48,6 +50,7 @@ menu type. Installed on a client, the mod only brings its collision crash guard,
 - Guard invalid continuous OBB collision manifolds where Create can expose a null axis.
 - Guard fluid networks against a capability cache that NeoForge closed for good, then rebuild the source.
 - Discard invalid contraption entities on load instead of crashing the server tick.
+- Keep a stress gauge alive when its speed changes while it has no network.
 
 ### Optional
 
@@ -67,9 +70,13 @@ requires an exact SHA-256 match, so a missing addon, a Create update or any unkn
 untouched. The mod still starts normally. The contraption and collision crash guards, and Create Drops, which only changes
 a vanilla class, are not fingerprinted.
 
-Recipe metadata and the spout index are keyed per
-`RecipeManager` and rebuilt on datapack reload. The spout index only narrows down which recipes to test: every answer is
-still computed by the recipes themselves. Per-call frames are cleared in a `finally` block and reset when reopened.
+An optimization that fails while the server runs hands the call back to the original code, stops until the next start
+and says so once in the log. The panel and the startup log give the state of every module: on, off, addon not
+installed, unknown version or stopped after an error. An error of Create or of an addon is never hidden.
+
+Recipe metadata and the recipe indexes are keyed per
+`RecipeManager`, rebuilt on datapack reload and dropped when the server stops. The indexes only narrow down which recipes
+to test: every answer is still computed by the recipes themselves. Per-call frames are cleared in a `finally` block and reset when reopened.
 
 The Hose Pulley also remembers across ticks. A pulley on a body over Create's block threshold
 checks every 16 seconds that the body is still that large. The patch records which chunk sections that check read
@@ -90,7 +97,7 @@ loaded, the next check waits its usual number of ticks and ends as Create's woul
 ```
 
 Modules: `belt`, `fluid`, `itemDrain`, `spout`, `hosePulley`, `crafter`, `factoryGauge`, `heatJs`, `redstoneLink`,
-`capabilityGuard`, `createDrops`. `master enabled <bool>` suspends all of them and keeps their settings; the contraption
+`capabilityGuard`, `stressGauge`, `createFood`, `createFoodRecipes`, `createDrops`. `master enabled <bool>` suspends all of them and keeps their settings; the contraption
 and collision guards stay on.
 
 The panel and the analysis tool are shown in French or English, following each player's own game language.
@@ -134,7 +141,8 @@ patch on and off, and compare the result. The build fails when a test does:
 ./gradlew runGameTest
 ```
 
-To run them alongside other mods, put the jars in `run/game-test/mods`.
+To run them alongside other mods, put the jars in `run/game-test/mods`. The Create: Food tests run when its jar is there;
+it needs a newer NeoForge, so add `-Pneo_version=21.1.268`.
 
 ## Repository layout
 
@@ -202,6 +210,8 @@ les crashs de collision, et le panneau le dit.
 | Rejeu des contrôles de Hose Pulley | Le parcours d'un corps sans fond où aucun fluide n'a bougé depuis le dernier contrôle |
 | Signal des Mechanical Crafter | La lecture de redstone des six voisins de chaque crafter à chaque tick |
 | Notifications des Redstone Link | Les mises à jour de voisins des liens dont le signal n'a pas changé |
+| Clics Create: Food | La recherche dans toutes les recettes d'artisanat quand un déployeur ou un joueur clique sur un bloc que Create: Food ne convertit jamais |
+| Index des recettes Create: Food | La même recherche sur un bloc de nourriture, quand aucune recette ne va avec les deux objets |
 
 ### Stabilité
 
@@ -209,6 +219,7 @@ les crashs de collision, et le panneau le dit.
 - Protège les collisions OBB continues quand Create expose un axe nul.
 - Écarte les entités de contraption invalides au chargement au lieu de planter le tick serveur.
 - Survit à un cache de capacité Create périmé au lieu de planter le tick serveur.
+- Garde en vie une jauge de stress dont la vitesse change alors qu'elle n'a pas de réseau.
 
 ### En option
 
@@ -223,13 +234,19 @@ Chaque correctif répond à trois questions, toutes visibles dans le panneau d'a
 - **available** : le bytecode visé correspond-il à son empreinte ?
 - **applied** : Mixin a-t-il vraiment accepté le correctif ? Vérifié une fois au démarrage ; un refus est signalé en erreur.
 
-Un correctif ne s'applique que si la classe visée a le SHA-256 attendu *et* les membres et appels attendus. Un addon
-absent, une mise à jour de Create ou un bytecode inconnu désactivent le groupe concerné et laissent la logique
-d'origine intacte. Le mod démarre quand même normalement.
+Un correctif qui change une classe de Create ou d'un addon ne s'applique que si elle a exactement le SHA-256 attendu.
+Un addon absent, une mise à jour de Create ou un bytecode inconnu laissent la logique d'origine intacte, et le mod
+démarre quand même normalement. Les protections contre les crashs de contraption et de collision, et Create Drops qui
+ne change qu'une classe vanilla, n'ont pas d'empreinte.
 
-Aucun cache ne survit à l'appel qui l'a créé si son invalidation n'est pas prouvée. Les métadonnées de recettes sont
-et l'index du Spout sont rangés par `RecipeManager` et reconstruits au rechargement des datapacks ; les cadres par appel sont vidés dans un
-bloc `finally` et remis à zéro à la réouverture.
+Une optimisation qui échoue pendant que le serveur tourne rend l'appel au code d'origine, s'arrête jusqu'au prochain
+démarrage et le dit une fois dans le journal. Le panneau et le journal de démarrage donnent l'état de chaque module :
+actif, éteint, addon absent, version inconnue ou arrêté après une erreur. Une erreur de Create ou d'un addon n'est
+jamais cachée.
+
+Les métadonnées et les index de recettes sont rangés par `RecipeManager`, reconstruits au rechargement des datapacks et
+vidés à l'arrêt du serveur. Les index ne font que réduire les recettes à tester : chaque réponse est toujours calculée
+par les recettes elles-mêmes. Les cadres par appel sont vidés dans un bloc `finally` et remis à zéro à la réouverture.
 
 La Hose Pulley garde elle aussi une mémoire entre les ticks. Une Hose Pulley posée sur un corps
 au-dessus du seuil de blocs de Create vérifie toutes les 16 secondes que le corps est toujours aussi grand. Le
@@ -250,7 +267,7 @@ attend son nombre de ticks habituel et se termine comme celui de Create, sans pa
 ```
 
 Modules : `belt`, `fluid`, `itemDrain`, `spout`, `hosePulley`, `crafter`, `factoryGauge`, `heatJs`, `redstoneLink`,
-`capabilityGuard`, `createDrops`. `master enabled <bool>` les suspend tous en gardant leurs réglages.
+`capabilityGuard`, `stressGauge`, `createFood`, `createFoodRecipes`, `createDrops`. `master enabled <bool>` les suspend tous en gardant leurs réglages.
 
 Le panneau et l'outil d'analyse s'affichent en français ou en anglais, selon la langue du jeu de chaque joueur.
 
@@ -284,6 +301,9 @@ machines Create avec et sans leur correctif :
 ./gradlew runSelfCheck
 ./gradlew runGameTest
 ```
+
+Pour les lancer avec d'autres mods, mets les jars dans `run/game-test/mods`. Les tests Create: Food tournent quand son jar
+y est ; il demande un NeoForge plus récent, ajoute donc `-Pneo_version=21.1.268`.
 
 ## Organisation du dépôt
 

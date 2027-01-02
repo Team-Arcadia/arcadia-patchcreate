@@ -4,6 +4,38 @@ All notable changes to Arcadia Patch Create are documented here.
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **Deployers and Create: Food** — A deployer clicking any block made Create: Food search every crafting recipe, and enough of them froze the server. Blocks it never converts skip the search: 200 deployers on stone go from 62 to 0.5 ms per tick. Toggle: `createFood`.
+- **Stress gauge** — A gauge whose speed changed while it had no network crashed the server. Toggle: `stressGauge`.
+
+### Performance
+
+- **Create: Food recipes** — On food blocks, an index tells right away when no recipe fits: 60 to 3.7 ms per tick for 200 deployers. Same conversions, and `/reload` is followed. Toggle: `createFoodRecipes`.
+
+### Changed
+
+- **Failing module** — An optimization that hits an error hands over to the original code and stops until the next start, with one line in the log.
+- **Module states** — The startup log and the panel tell apart off, addon not installed, unknown version and stopped after an error.
+
+### Correctifs
+
+- **Déployeurs et Create: Food** — Un déployeur qui clique sur n'importe quel bloc faisait chercher Create: Food dans toutes les recettes d'artisanat, et à plusieurs ils gelaient le serveur. Les blocs qu'il ne convertit jamais sautent la recherche : 200 déployeurs sur de la pierre passent de 62 à 0,5 ms par tick. Interrupteur : `createFood`.
+- **Jauge de stress** — Une jauge dont la vitesse changeait alors qu'elle n'avait pas de réseau faisait planter le serveur. Interrupteur : `stressGauge`.
+
+### Performance
+
+- **Recettes Create: Food** — Sur les blocs de nourriture, un index dit tout de suite qu'aucune recette ne convient : de 60 à 3,7 ms par tick pour 200 déployeurs. Mêmes conversions, et `/reload` est suivi. Interrupteur : `createFoodRecipes`.
+
+### Modifications
+
+- **Module en échec** — Une optimisation qui rencontre une erreur laisse la main au code d'origine et s'arrête jusqu'au prochain démarrage, avec une seule ligne dans le journal.
+- **État des modules** — Le journal de démarrage et le panneau distinguent éteint, addon absent, version inconnue et arrêté après une erreur.
+
+---
+
 ## [1.5.2] - 2026-12-24
 
 ### Performance
