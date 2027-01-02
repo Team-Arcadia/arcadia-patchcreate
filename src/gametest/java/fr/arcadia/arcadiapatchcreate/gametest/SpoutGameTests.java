@@ -211,7 +211,7 @@ public final class SpoutGameTests {
         ArcadiaPatchCreate.LOGGER.info("[GameTest] {}: {} stacks compared, {} with a recipe", recipes, stacks.size(), matches);
     }
 
-    private static List<ItemStack> everyStack() {
+    static List<ItemStack> everyStack() {
         List<ItemStack> stacks = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (item != Items.AIR) {
@@ -223,7 +223,7 @@ public final class SpoutGameTests {
         return stacks;
     }
 
-    private static ItemStack named(Item item) {
+    static ItemStack named(Item item) {
         ItemStack stack = new ItemStack(item);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("named"));
         return stack;
@@ -250,7 +250,7 @@ public final class SpoutGameTests {
         return recipes;
     }
 
-    private static void withRecipes(GameTestHelper helper, List<RecipeHolder<?>> added, Runnable check) {
+    static void withRecipes(GameTestHelper helper, List<RecipeHolder<?>> added, Runnable check) {
         RecipeManager manager = helper.getLevel().getRecipeManager();
         List<RecipeHolder<?>> stock = List.copyOf(manager.getRecipes());
         manager.replaceRecipes(plus(added, stock));
@@ -276,7 +276,7 @@ public final class SpoutGameTests {
             .build());
     }
 
-    private static ResourceLocation id(String path) {
+    static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("apc_gametest", path);
     }
 

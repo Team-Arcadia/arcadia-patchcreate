@@ -108,7 +108,11 @@ public final class SpoutRecipeIndex {
         if (recipe.getClass() != FillingRecipe.class || recipe.getIngredients().isEmpty()) {
             return null;
         }
-        Ingredient ingredient = recipe.getIngredients().getFirst();
+        return acceptedItems(recipe.getIngredients().getFirst());
+    }
+
+    /** The items a plain ingredient accepts, whatever their components, or null for a custom one. */
+    static Set<Item> acceptedItems(Ingredient ingredient) {
         if (ingredient.getClass() != Ingredient.class || ingredient.isCustom()) {
             return null;
         }

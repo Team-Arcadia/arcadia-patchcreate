@@ -4,6 +4,7 @@ import fr.arcadia.arcadiapatchcreate.command.ArcadiaPatchCommands;
 import fr.arcadia.arcadiapatchcreate.debug.ModuleReport;
 import fr.arcadia.arcadiapatchcreate.debug.SelfCheck;
 import fr.arcadia.arcadiapatchcreate.diagnostic.DiagnosticEvents;
+import fr.arcadia.arcadiapatchcreate.runtime.CraftingRecipeIndex;
 import fr.arcadia.arcadiapatchcreate.runtime.CreatePhysicalItemSupport;
 import fr.arcadia.arcadiapatchcreate.runtime.HeatJsContextCache;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchConfigStore;
@@ -33,7 +34,7 @@ public class ArcadiaPatchCreate {
         NeoForge.EVENT_BUS.addListener(ArcadiaPatchCreate::onEntityJoinLevel);
         NeoForge.EVENT_BUS.addListener(ArcadiaPatchCreate::onServerStarted);
         NeoForge.EVENT_BUS.addListener(ArcadiaPatchCreate::onServerStopped);
-        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> SpoutRecipeIndex.invalidate());
+        NeoForge.EVENT_BUS.addListener(ArcadiaPatchCreate::onTagsUpdated);
         DiagnosticEvents.register(modEventBus);
     }
 
@@ -45,8 +46,14 @@ public class ArcadiaPatchCreate {
         }
     }
 
+    private static void onTagsUpdated(TagsUpdatedEvent event) {
+        SpoutRecipeIndex.invalidate();
+        CraftingRecipeIndex.invalidate();
+    }
+
     private static void onServerStopped(ServerStoppedEvent event) {
         SpoutRecipeIndex.invalidate();
+        CraftingRecipeIndex.invalidate();
         HeatJsContextCache.clear();
         RedstoneLinkNotificationSupport.endTick();
     }

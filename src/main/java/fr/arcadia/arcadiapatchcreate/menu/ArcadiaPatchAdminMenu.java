@@ -45,7 +45,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
     private static final int HEALTH_MSPT_SLOT = 2;
     private static final int HEALTH_THROTTLE_SLOT = 4;
     private static final int HEALTH_MODULES_SLOT = 6;
-    private static final int[] MODULE_SLOTS = {20, 21, 22, 23, 24, 29, 30, 31, 32, 33, 39, 40, 41};
+    private static final int[] MODULE_SLOTS = {20, 21, 22, 23, 24, 29, 30, 31, 32, 33, 38, 39, 41, 42};
     private static final int ROOT_GLOBAL_SLOT = 47;
     private static final int ROOT_MASTER_SLOT = 49;
     private static final int ROOT_DEBUG_SLOT = 51;
@@ -428,6 +428,7 @@ public class ArcadiaPatchAdminMenu extends AbstractContainerMenu {
             case CAPABILITY_GUARD -> Items.SHIELD;
             case STRESS_GAUGE -> Items.COMPASS;
             case CREATE_FOOD -> Items.CARROT;
+            case CREATE_FOOD_RECIPES -> Items.KNOWLEDGE_BOOK;
             case CREATE_DROPS -> Items.HOPPER;
         };
     }

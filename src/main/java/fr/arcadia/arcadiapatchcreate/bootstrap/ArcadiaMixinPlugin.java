@@ -229,6 +229,7 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
             case "MixinFluidHandlerSource", "MixinFluidNetwork" -> isCapabilityRecoveryTargetCompatible();
             case "MixinStressGaugeBlockEntity" -> isStressGaugeTargetCompatible();
             case "MixinBlockFoodConversion" -> isCreateFoodTargetCompatible();
+            case "MixinFoodConversion" -> isCreateFoodRecipesTargetCompatible();
             case "MixinFactoryPanelBehaviour" -> isFactoryGaugeTargetCompatible();
             case "MixinRedstoneLinkBlock", "MixinRedstoneLinkBlockEntityBridge" ->
                 isRedstoneLinkTargetCompatible();
@@ -395,6 +396,11 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;"
                     + "Lnet/minecraft/world/item/ItemStack;I)"
                     + "Ldev/averageanime/block/type/display/FoodConversion$Outcome;"));
+    }
+
+    /** An empty list is only the same answer while both searches ask for crafting recipes. */
+    public static boolean isCreateFoodRecipesTargetCompatible() {
+        return shape(FOOD_CONVERSION).hasFingerprint(FOOD_CONVERSION_3_2_0_SHA256);
     }
 
     /** Tells an addon that is not installed from one whose version is unknown. */

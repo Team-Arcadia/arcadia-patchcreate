@@ -60,6 +60,8 @@ public final class PatchRuntime {
     private static long crafterSignalInvalidations;
     private static long stressGaugeCatches;
     private static long createFoodSkips;
+    private static long createFoodRecipeSkips;
+    private static long createFoodIndexBuilds;
     private static long createPhysicalItemMarks;
 
     private PatchRuntime() {
@@ -439,6 +441,22 @@ public final class PatchRuntime {
 
     public static long getCreateFoodSkips() {
         return createFoodSkips;
+    }
+
+    public static void incrementCreateFoodRecipeSkips() {
+        createFoodRecipeSkips++;
+    }
+
+    public static long getCreateFoodRecipeSkips() {
+        return createFoodRecipeSkips;
+    }
+
+    public static void incrementCreateFoodIndexBuilds() {
+        createFoodIndexBuilds++;
+    }
+
+    public static long getCreateFoodIndexBuilds() {
+        return createFoodIndexBuilds;
     }
 
     public static long incrementCreatePhysicalItemMarks() {

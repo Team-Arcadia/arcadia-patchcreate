@@ -25,6 +25,7 @@
     "MixinFluidNetwork",
     "MixinFluidTransportBehaviour",
     "MixinFluidTransportBehaviourBridge",
+    "MixinFoodConversion",
     "MixinGenericItemEmptying",
     "MixinHeatRecipeContext",
     "MixinItemDrainBlockEntity",
