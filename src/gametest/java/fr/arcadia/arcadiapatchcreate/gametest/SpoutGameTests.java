@@ -42,6 +42,7 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.crafting.CompoundIngredient;
 import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 import net.neoforged.neoforge.common.crafting.DifferenceIngredient;
@@ -122,7 +123,7 @@ public final class SpoutGameTests {
         List<RecipeHolder<?>> stock = List.copyOf(manager.getRecipes());
         BlockPos depot = new BlockPos(4, 1, 4);
         new PatchScenario(helper, PatchModule.SPOUT, 130, () -> {
-            manager.replaceRecipes(plus(stock, List.of(assembly)));
+            replaceRecipes(manager, plus(stock, List.of(assembly)));
             placeSpout(helper, depot.above(2), 1000);
             placeDepot(helper, depot, new ItemStack(Items.IRON_INGOT));
             // An assembly item never reaches the index: this neighbour does, with the same recipes.
@@ -130,7 +131,7 @@ public final class SpoutGameTests {
             placeDepot(helper, depot.east(2), new ItemStack(Items.BUCKET));
         }).mustHaveWorked(() -> {
             boolean assembled = depot(helper, depot).getHeldItem().is(Items.DIAMOND);
-            manager.replaceRecipes(stock);
+            replaceRecipes(manager, stock);
             return assembled;
         }).run();
     }
@@ -142,7 +143,7 @@ public final class SpoutGameTests {
         ItemStack stone = new ItemStack(Items.STONE);
         MinecraftServer server = level.getServer();
         helper.assertFalse(FillingBySpout.canItemBeFilled(level, stone), "stone must not be fillable at first");
-        level.getRecipeManager().replaceRecipes(
+        replaceRecipes(level.getRecipeManager(),
             plus(level.getRecipeManager().getRecipes(), List.of(filling("stone", Ingredient.of(Items.STONE), Fluids.WATER))));
         helper.assertTrue(FillingBySpout.canItemBeFilled(level, stone), "a new recipe must be seen at once");
         long builds = PatchRuntime.getSpoutIndexBuilds();
@@ -253,11 +254,19 @@ public final class SpoutGameTests {
     static void withRecipes(GameTestHelper helper, List<RecipeHolder<?>> added, Runnable check) {
         RecipeManager manager = helper.getLevel().getRecipeManager();
         List<RecipeHolder<?>> stock = List.copyOf(manager.getRecipes());
-        manager.replaceRecipes(plus(added, stock));
+        replaceRecipes(manager, plus(added, stock));
         try {
             check.run();
         } finally {
-            manager.replaceRecipes(stock);
+            replaceRecipes(manager, stock);
+        }
+    }
+
+    /** FastSuite copies the recipes once per manager and would keep answering with the previous ones. */
+    private static void replaceRecipes(RecipeManager manager, List<RecipeHolder<?>> recipes) {
+        manager.replaceRecipes(recipes);
+        if (ModList.get().isLoaded("fastsuite")) {
+            TestReflection.clearMap(manager, "cachedRecipeListMap");
         }
     }
 

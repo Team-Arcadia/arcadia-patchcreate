@@ -1,6 +1,7 @@
 package fr.arcadia.arcadiapatchcreate.gametest;
 
 import java.lang.reflect.Field;
+import java.util.Map;
 
 final class TestReflection {
 
@@ -20,6 +21,16 @@ final class TestReflection {
             Field field = owner.getDeclaredField(name);
             field.setAccessible(true);
             field.set(target, value);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    static void clearMap(Object target, String name) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            ((Map<?, ?>) field.get(target)).clear();
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException(exception);
         }
