@@ -4,11 +4,13 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.fluids.drain.ItemDrainBlockEntity;
 import com.simibubi.create.content.fluids.pump.PumpBlock;
 import com.simibubi.create.content.fluids.tank.FluidTankBlockEntity;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
 import com.simibubi.create.content.kinetics.belt.item.BeltConnectorItem;
 import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
 import com.simibubi.create.content.kinetics.crafter.MechanicalCrafterBlockEntity;
 import com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlockEntity;
+import com.simibubi.create.content.kinetics.gauge.StressGaugeBlockEntity;
 import com.simibubi.create.content.logistics.chute.ChuteBlockEntity;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock;
@@ -229,6 +231,36 @@ public final class MachineGameTests {
         helper.assertTrue(provider.getCapability() == null, "a closed cache must answer nothing");
         helper.assertValueEqual(PatchRuntime.getCapabilityGuardCatches(), before + 1, "prevented crashes");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "stress_gauge", timeoutTicks = 100)
+    public static void stressGaugeWithoutNetworkDoesNotCrash(GameTestHelper helper) {
+        PatchScenario.resetSettings();
+        BlockPos pos = new BlockPos(4, 1, 4);
+        BlockState gaugeState = AllBlocks.STRESSOMETER.getDefaultState();
+        Direction.Axis axis = AllBlocks.STRESSOMETER.get().getRotationAxis(gaugeState);
+        BlockPos shaftPos = pos.relative(axis, 1);
+
+        // A shaft that turns without a network, as in the middle of a propagation.
+        helper.setBlock(shaftPos, AllBlocks.SHAFT.getDefaultState().setValue(BlockStateProperties.AXIS, axis));
+        KineticBlockEntity shaft = helper.getBlockEntity(shaftPos);
+        shaft.setSpeed(16);
+        helper.setBlock(pos, gaugeState);
+        StressGaugeBlockEntity gauge = helper.getBlockEntity(pos);
+        long before = PatchRuntime.getStressGaugeCatches();
+        gauge.attachKinetics();
+        helper.assertTrue(gauge.getSpeed() == 16 && !gauge.hasNetwork(), "the gauge must turn without a network");
+        helper.assertValueEqual(PatchRuntime.getStressGaugeCatches(), before + 1, "prevented crashes");
+
+        // The same gauge then reads a real network, where the guard has nothing to do.
+        helper.setBlock(shaftPos, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(
+            BlockStateProperties.FACING, Direction.get(Direction.AxisDirection.NEGATIVE, axis)));
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(gauge.hasNetwork() && gauge.getNetworkCapacity() > 0, "the gauge must read its network");
+            helper.assertValueEqual(gauge.getOrCreateNetwork().getSize(), 2, "network members");
+            helper.assertValueEqual(PatchRuntime.getStressGaugeCatches(), before + 1, "prevented crashes");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", batch = "create_drops", timeoutTicks = 200)

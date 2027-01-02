@@ -63,6 +63,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour";
     private static final String FACTORY_PANEL_BLOCK_ENTITY =
         "com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity";
+    private static final String STRESS_GAUGE =
+        "com.simibubi.create.content.kinetics.gauge.StressGaugeBlockEntity";
     private static final String BLOCK_FOOD_CONVERSION =
         "dev.averageanime.block.type.display.BlockFoodConversion";
     private static final String FOOD_CONVERSION = "dev.averageanime.block.type.display.FoodConversion";
@@ -113,6 +115,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "3bb7e0f86f47b6249b2cbd4e52b87000c79dd45d7d864ebc192bba7bffd84b19";
     private static final String FACTORY_PANEL_BLOCK_ENTITY_6_0_10_SHA256 =
         "da65871e2d9a29856beb9229d9897cee5a3b19d0181b4caf1ec0eb867ba3ffb3";
+    private static final String STRESS_GAUGE_6_0_10_SHA256 =
+        "002dad7be5e0527fbb5dc29f64239ab27513b2e534fbb4244ca724f6ad056765";
     private static final String BLOCK_FOOD_CONVERSION_3_2_0_SHA256 =
         "73d8f9d7330403f05d99c160cd1879719841248e5a5a4695588c124d93a3817c";
     private static final String FOOD_CONVERSION_3_2_0_SHA256 =
@@ -218,6 +222,7 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 "MixinFluidFillingBehaviour", "MixinLevelChunkSection" -> isHosePulleyTargetCompatible();
             case "MixinCreateBlockCapabilityCacheProvider" -> isCapabilityGuardTargetCompatible();
             case "MixinFluidHandlerSource", "MixinFluidNetwork" -> isCapabilityRecoveryTargetCompatible();
+            case "MixinStressGaugeBlockEntity" -> isStressGaugeTargetCompatible();
             case "MixinBlockFoodConversion" -> isCreateFoodTargetCompatible();
             case "MixinFactoryPanelBehaviour" -> isFactoryGaugeTargetCompatible();
             case "MixinRedstoneLinkBlock", "MixinRedstoneLinkBlockEntityBridge" ->
@@ -350,6 +355,13 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         return isCapabilityGuardTargetCompatible()
             && shape(FLUID_HANDLER_SOURCE).hasFingerprint(FLUID_HANDLER_SOURCE_6_0_10_SHA256)
             && shape(FLUID_NETWORK).hasFingerprint(FLUID_NETWORK_6_0_10_SHA256);
+    }
+
+    public static boolean isStressGaugeTargetCompatible() {
+        ClassShape gauge = shape(STRESS_GAUGE);
+        return gauge.hasFingerprint(STRESS_GAUGE_6_0_10_SHA256)
+            && gauge.hasInvocation(new Member("onSpeedChanged", "(F)V"), new Invocation(
+                "com.simibubi.create.content.kinetics.KineticNetwork", "getSize", "()I"));
     }
 
     public static boolean isFactoryGaugeTargetCompatible() {

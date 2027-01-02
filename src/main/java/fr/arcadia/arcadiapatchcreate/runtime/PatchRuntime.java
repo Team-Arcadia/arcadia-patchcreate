@@ -61,6 +61,7 @@ public final class PatchRuntime {
     private static long crafterSignalReuses;
     private static long crafterSignalReads;
     private static long crafterSignalInvalidations;
+    private static long stressGaugeCatches;
     private static long createFoodSkips;
     private static long createPhysicalItemMarks;
 
@@ -441,6 +442,14 @@ public final class PatchRuntime {
 
     public static long getCrafterSignalInvalidations() {
         return crafterSignalInvalidations;
+    }
+
+    public static long incrementStressGaugeCatches() {
+        return ++stressGaugeCatches;
+    }
+
+    public static long getStressGaugeCatches() {
+        return stressGaugeCatches;
     }
 
     public static void incrementCreateFoodSkips() {

@@ -35,6 +35,7 @@
     "MixinRecipeManager",
     "MixinRedstoneLinkBlock",
     "MixinRedstoneLinkBlockEntityBridge",
+    "MixinStressGaugeBlockEntity",
     "MixinItemEntityFastDespawn"
   ],
   "client": [],

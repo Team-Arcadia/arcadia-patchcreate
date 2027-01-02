@@ -112,6 +112,14 @@ public enum PatchModule {
             new Counter("crashesPrevented", Text.of("Crashes prevented", "Crashs évités"), PatchRuntime::getCapabilityGuardCatches),
             new Counter("recoveries", Text.of("Sources rebuilt", "Sources reconstruites"), PatchRuntime::getCapabilityGuardRecoveries))),
 
+    STRESS_GAUGE("stressGauge", "stressGauge", true, Text.of("Stress Gauge", "Stressomètres"),
+        Text.of("Prevents a server crash in kinetic networks", "Évite un crash serveur dans les réseaux cinétiques"),
+        List.of("MixinStressGaugeBlockEntity"),
+        "com.simibubi.create.content.kinetics.gauge.StressGaugeBlockEntity",
+        ArcadiaMixinPlugin::isStressGaugeTargetCompatible,
+        List.of(new Counter("crashesPrevented", Text.of("Crashes prevented", "Crashs évités"),
+            PatchRuntime::getStressGaugeCatches))),
+
     CREATE_FOOD("createFood", "createFood", true, Text.of("Create: Food", "Create: Food"),
         Text.of("No recipe search on blocks that never convert", "Pas de recherche sur un bloc non transformable"),
         List.of("MixinBlockFoodConversion"),
