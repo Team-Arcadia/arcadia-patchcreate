@@ -1,6 +1,5 @@
 package fr.arcadia.arcadiapatchcreate.runtime;
 
-import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -24,9 +23,6 @@ public final class HeatJsContextCache {
     private static final Map<RecipeManager, Snapshot> SNAPSHOTS = new WeakHashMap<>();
 
     private static volatile MethodHandle contextConstructor;
-    private static volatile boolean constructorResolved;
-    private static volatile boolean constructorFailureLogged;
-    private static volatile boolean constructorInvocationFailed;
 
     private HeatJsContextCache() {
     }
@@ -41,7 +37,7 @@ public final class HeatJsContextCache {
             Snapshot snapshot = snapshotFor(level.getRecipeManager());
             metadata = snapshot.byIdentity().get(recipe);
         } catch (RuntimeException | LinkageError exception) {
-            recordFailure("Could not build the CreateHeatJS recipe metadata snapshot", exception);
+            PatchModule.HEAT_JS.stop("could not list the recipes", exception);
             return null;
         }
 
@@ -50,14 +46,9 @@ public final class HeatJsContextCache {
             return null;
         }
 
-        MethodHandle constructor = resolveContextConstructor();
-        if (constructor == null) {
-            return null;
-        }
-
         ResourceLocation recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
         try {
-            Object context = constructor.invokeExact(metadata.recipeId(), recipeTypeId);
+            Object context = contextConstructor().invokeExact(metadata.recipeId(), recipeTypeId);
             PatchRuntime.incrementHeatJsCacheHits();
             return context;
         } catch (VirtualMachineError fatal) {
@@ -69,19 +60,13 @@ public final class HeatJsContextCache {
             if (throwable instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            constructorInvocationFailed = true;
-            contextConstructor = null;
-            recordFailure("Could not create a fresh CreateHeatJS recipe context", throwable);
+            PatchModule.HEAT_JS.stop("could not create a recipe context", throwable);
             return null;
         }
     }
 
     /** Publishes the post-reload snapshot before machines resume ticking. */
     public static void refresh(RecipeManager manager) {
-        if (manager == null) {
-            return;
-        }
-
         boolean removed;
         synchronized (SNAPSHOT_LOCK) {
             removed = SNAPSHOTS.remove(manager) != null;
@@ -90,11 +75,14 @@ public final class HeatJsContextCache {
             PatchRuntime.incrementHeatJsCacheInvalidations();
         }
 
+        if (!PatchModule.HEAT_JS.isEffective()) {
+            return;
+        }
         Snapshot snapshot;
         try {
             snapshot = buildSnapshot(manager);
         } catch (RuntimeException | LinkageError exception) {
-            recordFailure("Could not refresh the CreateHeatJS recipe metadata snapshot", exception);
+            PatchModule.HEAT_JS.stop("could not list the recipes", exception);
             return;
         }
         synchronized (SNAPSHOT_LOCK) {
@@ -102,16 +90,9 @@ public final class HeatJsContextCache {
         }
     }
 
-    public static void invalidate(RecipeManager manager) {
-        if (manager == null) {
-            return;
-        }
-        boolean removed;
+    public static void clear() {
         synchronized (SNAPSHOT_LOCK) {
-            removed = SNAPSHOTS.remove(manager) != null;
-        }
-        if (removed) {
-            PatchRuntime.incrementHeatJsCacheInvalidations();
+            SNAPSHOTS.clear();
         }
     }
 
@@ -136,50 +117,21 @@ public final class HeatJsContextCache {
         return new Snapshot(Collections.unmodifiableMap(metadata));
     }
 
-    private static MethodHandle resolveContextConstructor() {
-        if (constructorInvocationFailed) {
-            return null;
+    private static MethodHandle contextConstructor() throws ReflectiveOperationException {
+        MethodHandle constructor = contextConstructor;
+        if (constructor == null) {
+            Class<?> contextClass = Class.forName(
+                CONTEXT_CLASS_NAME,
+                false,
+                HeatJsContextCache.class.getClassLoader()
+            );
+            constructor = MethodHandles.publicLookup().findConstructor(
+                contextClass,
+                MethodType.methodType(void.class, ResourceLocation.class, ResourceLocation.class)
+            ).asType(MethodType.methodType(Object.class, ResourceLocation.class, ResourceLocation.class));
+            contextConstructor = constructor;
         }
-        if (constructorResolved) {
-            return contextConstructor;
-        }
-        synchronized (HeatJsContextCache.class) {
-            if (constructorResolved) {
-                return contextConstructor;
-            }
-            try {
-                Class<?> contextClass = Class.forName(
-                    CONTEXT_CLASS_NAME,
-                    false,
-                    HeatJsContextCache.class.getClassLoader()
-                );
-                MethodHandle constructor = MethodHandles.publicLookup().findConstructor(
-                    contextClass,
-                    MethodType.methodType(void.class, ResourceLocation.class, ResourceLocation.class)
-                );
-                contextConstructor = constructor.asType(
-                    MethodType.methodType(Object.class, ResourceLocation.class, ResourceLocation.class)
-                );
-            } catch (ReflectiveOperationException | LinkageError exception) {
-                PatchRuntime.incrementHeatJsFailures();
-                if (!constructorFailureLogged) {
-                    constructorFailureLogged = true;
-                    ArcadiaPatchCreate.LOGGER.warn(
-                        "[ArcadiaPatchCreate] CreateHeatJS context constructor is incompatible. Using original addon logic.",
-                        exception
-                    );
-                }
-            }
-            constructorResolved = true;
-            return contextConstructor;
-        }
-    }
-
-    private static void recordFailure(String message, Throwable throwable) {
-        long failures = PatchRuntime.incrementHeatJsFailures();
-        if (failures <= 3 || failures % 1_024 == 0) {
-            ArcadiaPatchCreate.LOGGER.warn("[ArcadiaPatchCreate] {}. Using original addon logic.", message, throwable);
-        }
+        return constructor;
     }
 
     private record Metadata(ResourceLocation recipeId) {

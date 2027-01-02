@@ -38,20 +38,17 @@ public final class PatchRuntime {
     // fields are enough: an atomic increment per machine per tick would cost more than it is worth.
     private static long beltSkips;
     private static long fluidSkips;
-    private static long fluidInspectionFailures;
     private static long fluidMapCompactions;
     private static long factoryGaugeSkips;
     private static long factoryGaugeForcedRuns;
     private static long heatJsCacheHits;
     private static long heatJsCacheMisses;
     private static long heatJsCacheInvalidations;
-    private static long heatJsFailures;
     private static long itemDrainCaptures;
     private static long itemDrainReuses;
     private static long itemDrainFallbacks;
     private static long spoutLookups;
     private static long spoutIndexBuilds;
-    private static long spoutFallbacks;
     private static long hosePulleySearches;
     private static long hosePulleyReplayedValidations;
     private static long capabilityGuardCatches;
@@ -107,6 +104,14 @@ public final class PatchRuntime {
             module.markVerified();
         }
         refreshEffective();
+        for (PatchModule module : PatchModule.values()) {
+            if (module.availability() == PatchModule.Availability.INCOMPATIBLE) {
+                ArcadiaPatchCreate.LOGGER.warn(
+                    "[ArcadiaPatchCreate] {} is off: this version of its target is unknown, the original code runs instead.",
+                    module.title().english()
+                );
+            }
+        }
         if (missing.isEmpty()) {
             ArcadiaPatchCreate.LOGGER.info(
                 "[ArcadiaPatchCreate] All {} compatible patches are applied.", MixinStatus.expectedCount());
@@ -260,14 +265,6 @@ public final class PatchRuntime {
         return fluidSkips;
     }
 
-    public static long incrementFluidInspectionFailures() {
-        return ++fluidInspectionFailures;
-    }
-
-    public static long getFluidInspectionFailures() {
-        return fluidInspectionFailures;
-    }
-
     public static long incrementFluidMapCompactions() {
         return ++fluidMapCompactions;
     }
@@ -316,14 +313,6 @@ public final class PatchRuntime {
         return heatJsCacheInvalidations;
     }
 
-    public static long incrementHeatJsFailures() {
-        return ++heatJsFailures;
-    }
-
-    public static long getHeatJsFailures() {
-        return heatJsFailures;
-    }
-
     public static long incrementItemDrainCaptures() {
         return ++itemDrainCaptures;
     }
@@ -362,14 +351,6 @@ public final class PatchRuntime {
 
     public static long getSpoutIndexBuilds() {
         return spoutIndexBuilds;
-    }
-
-    public static long incrementSpoutFallbacks() {
-        return ++spoutFallbacks;
-    }
-
-    public static long getSpoutFallbacks() {
-        return spoutFallbacks;
     }
 
     public static void incrementHosePulleySearches() {

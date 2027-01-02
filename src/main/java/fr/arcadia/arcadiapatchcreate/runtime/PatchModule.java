@@ -1,5 +1,6 @@
 package fr.arcadia.arcadiapatchcreate.runtime;
 
+import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
 import fr.arcadia.arcadiapatchcreate.bootstrap.ArcadiaMixinPlugin;
 import fr.arcadia.arcadiapatchcreate.bootstrap.MixinStatus;
 import java.util.List;
@@ -31,8 +32,7 @@ public enum PatchModule {
         ArcadiaMixinPlugin::isFluidTargetCompatible,
         List.of(
             new Counter("skips", Text.of("Skips", "Ticks sautés"), PatchRuntime::getFluidSkips),
-            new Counter("compactions", Text.of("EnumMap swaps", "Tables compactées"), PatchRuntime::getFluidMapCompactions),
-            new Counter("failures", Text.of("Failures", "Échecs"), PatchRuntime::getFluidInspectionFailures))),
+            new Counter("compactions", Text.of("EnumMap swaps", "Tables compactées"), PatchRuntime::getFluidMapCompactions))),
 
     ITEM_DRAIN("itemDrain", "itemDrain", true, Text.of("Item Drain", "Vidangeur"),
         Text.of("Reuses the recipe found just before", "Réutilise la recette trouvée juste avant"),
@@ -51,8 +51,7 @@ public enum PatchModule {
         ArcadiaMixinPlugin::isSpoutTargetCompatible,
         List.of(
             new Counter("lookups", Text.of("Indexed lookups", "Recherches indexées"), PatchRuntime::getSpoutLookups),
-            new Counter("rebuilds", Text.of("Index rebuilds", "Index reconstruits"), PatchRuntime::getSpoutIndexBuilds),
-            new Counter("fallbacks", Text.of("Fallbacks", "Retours à Create"), PatchRuntime::getSpoutFallbacks))),
+            new Counter("rebuilds", Text.of("Index rebuilds", "Index reconstruits"), PatchRuntime::getSpoutIndexBuilds))),
 
     HOSE_PULLEY("hosePulley", "hosePulley", true, Text.of("Hose Pulley", "Poulies à tuyau"),
         Text.of("Searches faster, skips checks of a still lake", "Cherche plus vite, ne revérifie pas un lac immobile"),
@@ -91,8 +90,7 @@ public enum PatchModule {
         List.of(
             new Counter("hits", Text.of("Cache hits", "Lectures évitées"), PatchRuntime::getHeatJsCacheHits),
             new Counter("misses", Text.of("Cache misses", "Recettes inconnues"), PatchRuntime::getHeatJsCacheMisses),
-            new Counter("invalidations", Text.of("Invalidations", "Invalidations"), PatchRuntime::getHeatJsCacheInvalidations),
-            new Counter("failures", Text.of("Failures", "Échecs"), PatchRuntime::getHeatJsFailures))),
+            new Counter("invalidations", Text.of("Invalidations", "Invalidations"), PatchRuntime::getHeatJsCacheInvalidations))),
 
     REDSTONE_LINK("redstoneLink", "redstoneLink", true, Text.of("Redstone Link", "Liaisons redstone"),
         Text.of("Notifies neighbours only on a real change", "Prévient les voisins seulement si l'état change"),
@@ -183,6 +181,7 @@ public enum PatchModule {
 
     private volatile boolean configured;
     private volatile boolean verified;
+    private volatile boolean stopped;
     private volatile boolean effective;
 
     PatchModule(
@@ -252,12 +251,37 @@ public enum PatchModule {
 
     /** True when the patch should run on this server but cannot. An absent addon is not a fault. */
     public boolean isFaulty() {
-        return availability == Availability.INCOMPATIBLE || applied() == Applied.FAILED;
+        return stopped || availability == Availability.INCOMPATIBLE || applied() == Applied.FAILED;
     }
 
-    void refreshEffective(boolean master) {
+    /** True when the patch failed while the game was running. */
+    public boolean isStopped() {
+        return stopped;
+    }
+
+    /**
+     * Turns the patch off until the next restart, because its own code failed. The caller then
+     * hands the work over to the original code. An error raised by the original code must go up
+     * instead of coming here.
+     */
+    public synchronized void stop(String problem, Throwable cause) {
+        if (stopped) {
+            return;
+        }
+        stopped = true;
+        effective = false;
+        ArcadiaPatchCreate.LOGGER.error(
+            "[ArcadiaPatchCreate] {} stopped until the next restart, the original code runs instead: {}.",
+            title.english(),
+            problem,
+            cause
+        );
+    }
+
+    synchronized void refreshEffective(boolean master) {
         effective = master
             && configured
+            && !stopped
             && availability == Availability.AVAILABLE
             && applied() != Applied.FAILED;
     }

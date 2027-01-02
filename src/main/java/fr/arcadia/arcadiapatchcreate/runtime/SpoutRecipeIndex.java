@@ -2,7 +2,6 @@ package fr.arcadia.arcadiapatchcreate.runtime;
 
 import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.content.fluids.transfer.FillingRecipe;
-import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
@@ -37,7 +36,6 @@ public final class SpoutRecipeIndex {
     private static Map<Item, List<RecipeHolder<FillingRecipe>>> byItem = Map.of();
     /** Recipes that must be tested against every item. */
     private static List<RecipeHolder<FillingRecipe>> unindexable = List.of();
-    private static boolean failed;
 
     private SpoutRecipeIndex() {
     }
@@ -48,7 +46,6 @@ public final class SpoutRecipeIndex {
         indexedRecipes = null;
         byItem = Map.of();
         unindexable = List.of();
-        failed = false;
     }
 
     /** The first matching recipe, or null when Create must do the lookup itself. */
@@ -62,12 +59,14 @@ public final class SpoutRecipeIndex {
             return null;
         }
         RecipeManager manager = level.getRecipeManager();
-        if ((manager != indexedManager || manager.getRecipes() != indexedRecipes) && !failed) {
-            rebuild(manager);
-        }
-        if (failed) {
-            PatchRuntime.incrementSpoutFallbacks();
-            return null;
+        if (manager != indexedManager || manager.getRecipes() != indexedRecipes) {
+            try {
+                rebuild(manager);
+            } catch (RuntimeException | LinkageError exception) {
+                invalidate();
+                PatchModule.SPOUT.stop("could not index the filling recipes", exception);
+                return null;
+            }
         }
         PatchRuntime.incrementSpoutLookups();
         for (RecipeHolder<FillingRecipe> holder : byItem.getOrDefault(single.item().getItem(), unindexable)) {
@@ -79,36 +78,29 @@ public final class SpoutRecipeIndex {
     }
 
     private static void rebuild(RecipeManager manager) {
-        try {
-            Object recipes = manager.getRecipes();
-            if (recipes != manager.getRecipes()) {
-                // Another mod builds a new view on every call: the index would be rebuilt each tick.
-                throw new IllegalStateException("the recipe view is not stable");
-            }
-            RecipeType<FillingRecipe> type = AllRecipeTypes.FILLING.getType();
-            Map<Item, List<RecipeHolder<FillingRecipe>>> index = new IdentityHashMap<>();
-            List<RecipeHolder<FillingRecipe>> always = new ArrayList<>();
-            for (RecipeHolder<FillingRecipe> holder : manager.getAllRecipesFor(type)) {
-                Set<Item> items = acceptedItems(holder.value());
-                if (items == null) {
-                    index.values().forEach(list -> list.add(holder));
-                    always.add(holder);
-                } else {
-                    // A new item starts with the earlier unindexable recipes, which keeps the order.
-                    items.forEach(item -> index.computeIfAbsent(item, key -> new ArrayList<>(always)).add(holder));
-                }
-            }
-            byItem = index;
-            unindexable = always;
-            indexedManager = manager;
-            indexedRecipes = recipes;
-            PatchRuntime.incrementSpoutIndexBuilds();
-        } catch (RuntimeException | LinkageError exception) {
-            invalidate();
-            failed = true;
-            ArcadiaPatchCreate.LOGGER.warn(
-                "[ArcadiaPatchCreate] Spout index unavailable until the next reload, using Create's lookup.", exception);
+        Object recipes = manager.getRecipes();
+        if (recipes != manager.getRecipes()) {
+            // Another mod builds a new view on every call: the index would be rebuilt each tick.
+            throw new IllegalStateException("the recipe view is not stable");
         }
+        RecipeType<FillingRecipe> type = AllRecipeTypes.FILLING.getType();
+        Map<Item, List<RecipeHolder<FillingRecipe>>> index = new IdentityHashMap<>();
+        List<RecipeHolder<FillingRecipe>> always = new ArrayList<>();
+        for (RecipeHolder<FillingRecipe> holder : manager.getAllRecipesFor(type)) {
+            Set<Item> items = acceptedItems(holder.value());
+            if (items == null) {
+                index.values().forEach(list -> list.add(holder));
+                always.add(holder);
+            } else {
+                // A new item starts with the earlier unindexable recipes, which keeps the order.
+                items.forEach(item -> index.computeIfAbsent(item, key -> new ArrayList<>(always)).add(holder));
+            }
+        }
+        byItem = index;
+        unindexable = always;
+        indexedManager = manager;
+        indexedRecipes = recipes;
+        PatchRuntime.incrementSpoutIndexBuilds();
     }
 
     /** The items a recipe can accept, or null when only the recipe itself can tell. */

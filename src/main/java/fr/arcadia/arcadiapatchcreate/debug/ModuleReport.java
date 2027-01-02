@@ -6,8 +6,10 @@ import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime;
 import fr.arcadia.arcadiapatchcreate.runtime.PatchRuntime.ThrottleMode;
 import fr.arcadia.arcadiapatchcreate.runtime.Text;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -25,8 +27,16 @@ public final class ModuleReport {
     }
 
     public static State state(PatchModule module) {
-        if (module.isFaulty()) {
-            return new State(Text.of("NOT RUNNING", "NE TOURNE PAS"), ChatFormatting.RED);
+        if (module.isStopped()) {
+            return new State(Text.of("STOPPED after an error", "COUPÉ après une erreur"), ChatFormatting.RED);
+        }
+        if (module.availability() == PatchModule.Availability.INCOMPATIBLE) {
+            return new State(Text.of("NOT RUNNING (unknown version)", "NE TOURNE PAS (version inconnue)"),
+                ChatFormatting.RED);
+        }
+        if (module.applied() == PatchModule.Applied.FAILED) {
+            return new State(Text.of("NOT RUNNING (patch rejected)", "NE TOURNE PAS (patch refusé)"),
+                ChatFormatting.RED);
         }
         if (module.availability() != PatchModule.Availability.AVAILABLE) {
             return new State(module.availability().label(), ChatFormatting.DARK_GRAY);
@@ -80,6 +90,13 @@ public final class ModuleReport {
 
     public static String measuredMspt(MinecraftServer server) {
         return String.format(Locale.ROOT, "%.2f ms", PatchRuntime.getMeasuredMspt(server));
+    }
+
+    /** Every module and its state on one line, for the server log. */
+    public static String summary() {
+        return Arrays.stream(PatchModule.values())
+            .map(module -> module.title().english() + " = " + state(module).label().english())
+            .collect(Collectors.joining(", "));
     }
 
     /** One line per module, for {@code status}. */

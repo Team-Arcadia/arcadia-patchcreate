@@ -79,7 +79,7 @@ public final class ItemDrainLookupReuse {
             return frame;
         } catch (RuntimeException exception) {
             clearProbe(frame);
-            PatchRuntime.incrementItemDrainFallbacks();
+            PatchModule.ITEM_DRAIN.stop("could not prepare the lookup", exception);
             return null;
         }
     }
@@ -158,7 +158,7 @@ public final class ItemDrainLookupReuse {
             }
             frame.stackSnapshot = stack.copy();
         } catch (RuntimeException | LinkageError exception) {
-            PatchRuntime.incrementItemDrainFallbacks();
+            PatchModule.ITEM_DRAIN.stop("could not remember the recipe", exception);
             return;
         }
 
@@ -187,7 +187,7 @@ public final class ItemDrainLookupReuse {
                 return null;
             }
         } catch (RuntimeException exception) {
-            PatchRuntime.incrementItemDrainFallbacks();
+            PatchModule.ITEM_DRAIN.stop("could not check the remembered recipe", exception);
             return null;
         }
 

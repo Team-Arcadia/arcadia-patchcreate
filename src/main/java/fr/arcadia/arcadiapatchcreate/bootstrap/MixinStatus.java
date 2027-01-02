@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinErrorHandler;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.mixin.throwables.MixinError;
 
 /**
  * Records what Mixin really did with each patch.
@@ -52,7 +53,7 @@ public final class MixinStatus implements IMixinErrorHandler {
         EXPECTED.forEach((mixin, target) -> {
             try {
                 Class.forName(target, false, MixinStatus.class.getClassLoader());
-            } catch (ClassNotFoundException | LinkageError error) {
+            } catch (ClassNotFoundException | RuntimeException | LinkageError | MixinError error) {
                 ArcadiaPatchCreate.LOGGER.warn("[ArcadiaPatchCreate] Could not load {}.", target, error);
             }
             if (!isApplied(mixin)) {

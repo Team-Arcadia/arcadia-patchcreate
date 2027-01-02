@@ -1,6 +1,5 @@
 package fr.arcadia.arcadiapatchcreate.mixin;
 
-import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
 import fr.arcadia.arcadiapatchcreate.bridge.BlockEntityBehaviourBridge;
 import fr.arcadia.arcadiapatchcreate.bridge.FluidTransportBehaviourBridge;
 import fr.arcadia.arcadiapatchcreate.bridge.PipeConnectionBridge;
@@ -37,7 +36,7 @@ public abstract class MixinFluidTransportBehaviour {
         }
         if (!((Object) this instanceof BlockEntityBehaviourBridge owner)
             || !((Object) this instanceof FluidTransportBehaviourBridge transport)) {
-            recordBridgeFailure("Fluid transport bridge is unavailable");
+            PatchModule.FLUID.stop("the pipes are not reachable", null);
             return;
         }
 
@@ -51,7 +50,7 @@ public abstract class MixinFluidTransportBehaviour {
         // This invoke is reached only after Create's WAIT_FOR_PUMPS and FLIP_FLOWS returns.
         for (Object connection : interfaces.values()) {
             if (!(connection instanceof PipeConnectionBridge pipeConnection)) {
-                recordBridgeFailure("Pipe connection bridge is unavailable at " + pos);
+                PatchModule.FLUID.stop("the pipe connections are not reachable", null);
                 return;
             }
             if (!pipeConnection.arcadiaPatchCreate$isStandardIdleConnection()) {
@@ -87,12 +86,5 @@ public abstract class MixinFluidTransportBehaviour {
     )
     private void arcadiaPatchCreate$compactLoadedInterfaces(CallbackInfo ci) {
         FluidInterfaceMapSupport.compact(this);
-    }
-
-    private static void recordBridgeFailure(String message) {
-        long failures = PatchRuntime.incrementFluidInspectionFailures();
-        if (failures <= 3 || failures % 1_024 == 0) {
-            ArcadiaPatchCreate.LOGGER.warn("[ArcadiaPatchCreate] {}. Falling back to Create logic.", message);
-        }
     }
 }

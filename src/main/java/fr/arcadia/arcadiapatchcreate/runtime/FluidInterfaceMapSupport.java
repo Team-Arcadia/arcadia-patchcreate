@@ -1,6 +1,5 @@
 package fr.arcadia.arcadiapatchcreate.runtime;
 
-import fr.arcadia.arcadiapatchcreate.ArcadiaPatchCreate;
 import fr.arcadia.arcadiapatchcreate.bridge.FluidTransportBehaviourBridge;
 import java.util.EnumMap;
 import java.util.Map;
@@ -37,7 +36,7 @@ public final class FluidInterfaceMapSupport {
         try {
             current = bridge.arcadiaPatchCreate$getInterfaces();
         } catch (RuntimeException | LinkageError exception) {
-            recordFailure("Could not read the Create pipe connection map");
+            PatchModule.FLUID.stop("could not read the connections of a pipe", exception);
             return;
         }
         if (current == null || current instanceof EnumMap) {
@@ -57,14 +56,7 @@ public final class FluidInterfaceMapSupport {
             bridge.arcadiaPatchCreate$setInterfaces(compacted);
             PatchRuntime.incrementFluidMapCompactions();
         } catch (RuntimeException | LinkageError exception) {
-            recordFailure("Could not compact the Create pipe connection map");
-        }
-    }
-
-    private static void recordFailure(String message) {
-        long failures = PatchRuntime.incrementFluidInspectionFailures();
-        if (failures <= 3 || failures % 1_024 == 0) {
-            ArcadiaPatchCreate.LOGGER.warn("[ArcadiaPatchCreate] {}. Keeping Create's original map.", message);
+            PatchModule.FLUID.stop("could not compact the connections of a pipe", exception);
         }
     }
 }

@@ -49,6 +49,7 @@ public final class RedstoneLinkNotificationSupport {
             signalBefore = bridge.arcadiaPatchCreate$getTransmittedSignal();
         } catch (RuntimeException | LinkageError exception) {
             reset();
+            PatchModule.REDSTONE_LINK.stop("could not read the link before its tick", exception);
         }
     }
 
@@ -67,6 +68,7 @@ public final class RedstoneLinkNotificationSupport {
                 || level.getBlockState(pos) != stateBefore;
         } catch (RuntimeException | LinkageError exception) {
             notify = true;
+            PatchModule.REDSTONE_LINK.stop("could not compare the link after its tick", exception);
         }
         if (!notify) {
             PatchRuntime.incrementRedstoneLinkSkips();

@@ -31,6 +31,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
         "com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour";
     private static final String FLUID_TRANSPORT = "com.simibubi.create.content.fluids.FluidTransportBehaviour";
     private static final String PIPE_CONNECTION = "com.simibubi.create.content.fluids.PipeConnection";
+    private static final String SEPARATION_MANIFOLD =
+        "com.simibubi.create.foundation.collision.ContinuousOBBCollider$ContinuousSeparationManifold";
     private static final String BELT_INVENTORY =
         "com.simibubi.create.content.kinetics.belt.transport.BeltInventory";
     private static final String GENERIC_ITEM_EMPTYING =
@@ -189,6 +191,7 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
     );
 
     private static final ClassShape MISSING = new ClassShape(false, "", Set.of(), Set.of(), Map.of());
+    private static final ClassShape UNREADABLE = new ClassShape(true, "", Set.of(), Set.of(), Map.of());
     private static final Map<String, ClassShape> SHAPES = new ConcurrentHashMap<>();
 
     @Override
@@ -212,6 +215,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
 
     private static boolean isCompatible(String mixin) {
         return switch (mixin) {
+            case "ContinuousSeparationManifoldAccessor", "MixinContinuousOBBCollider" ->
+                isCollisionGuardTargetCompatible();
             case "MixinBeltInventory" -> isBeltTargetCompatible();
             case "MixinBlockEntityBehaviourBridge", "MixinFluidTransportBehaviourBridge",
                 "MixinPipeConnectionBridge", "MixinFluidTransportBehaviour" -> isFluidTargetCompatible();
@@ -231,6 +236,13 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 isCrafterSignalTargetCompatible();
             default -> true;
         };
+    }
+
+    /** The guard reads the manifold through its accessor, which needs both fields. */
+    private static boolean isCollisionGuardTargetCompatible() {
+        ClassShape manifold = shape(SEPARATION_MANIFOLD);
+        return manifold.hasField(new Member("axis", "Lnet/minecraft/world/phys/Vec3;"))
+            && manifold.hasField(new Member("normalAxis", "Lnet/minecraft/world/phys/Vec3;"));
     }
 
     public static boolean isBeltTargetCompatible() {
@@ -456,8 +468,8 @@ public final class ArcadiaMixinPlugin implements IMixinConfigPlugin {
                 Set.copyOf(methods),
                 Map.copyOf(invocations)
             );
-        } catch (IOException | RuntimeException | LinkageError ignored) {
-            return MISSING;
+        } catch (IOException | RuntimeException | LinkageError unreadable) {
+            return UNREADABLE;
         }
     }
 

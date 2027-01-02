@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -73,7 +74,6 @@ public final class SpoutGameTests {
         assertSameAnswers(helper, "pack recipes");
         withRecipes(helper, trickyRecipes(), () -> assertSameAnswers(helper, "tags, custom ingredients, duplicates"));
         assertSameAnswers(helper, "recipes restored");
-        helper.assertValueEqual(PatchRuntime.getSpoutFallbacks(), 0L, "fallbacks");
         helper.succeed();
     }
 
@@ -153,6 +153,38 @@ public final class SpoutGameTests {
             helper.assertFalse(FillingBySpout.canItemBeFilled(level, stone), "/reload must drop the recipe");
             helper.assertValueEqual(PatchRuntime.getSpoutIndexBuilds(), builds + 1, "index rebuilds");
         });
+    }
+
+    @GameTest(template = "empty", batch = "spout_failure", timeoutTicks = 40)
+    public static void aFailingIndexStopsTheModuleOnly(GameTestHelper helper) {
+        PatchScenario.resetSettings();
+        ServerLevel level = helper.getLevel();
+        boolean[] broken = {false};
+        Ingredient breaksOnce = Ingredient.fromValues(Stream.of(() -> {
+            if (broken[0]) {
+                broken[0] = false;
+                throw new IllegalStateException("provoked by a game test");
+            }
+            return List.of(new ItemStack(Items.STONE));
+        }));
+        try {
+            withRecipes(helper, List.of(filling("breaks_once", breaksOnce, Fluids.WATER)), () -> {
+                broken[0] = true;
+                helper.assertTrue(FillingBySpout.canItemBeFilled(level, new ItemStack(Items.STONE)),
+                    "Create must answer when the index fails");
+                helper.assertFalse(broken[0], "the index never read the recipe");
+                helper.assertTrue(PatchModule.SPOUT.isStopped(), "the module must stop");
+                long lookups = PatchRuntime.getSpoutLookups();
+                PatchRuntime.setModuleEnabled(PatchModule.SPOUT, true);
+                helper.assertTrue(FillingBySpout.canItemBeFilled(level, new ItemStack(Items.STONE)), "second answer");
+                helper.assertValueEqual(PatchRuntime.getSpoutLookups(), lookups, "lookups of a stopped module");
+                helper.assertTrue(PatchModule.BELT.isEffective(), "the other modules must keep running");
+            });
+        } finally {
+            TestReflection.set(PatchModule.SPOUT, PatchModule.class, "stopped", false);
+            PatchScenario.resetSettings();
+        }
+        helper.succeed();
     }
 
     private static void assertSameAnswers(GameTestHelper helper, String recipes) {
